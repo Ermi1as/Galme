@@ -23,3 +23,13 @@ Fingerprint lock was removed; PIN Lock protects the app on every device.
 
 ## After updating files
 Change CACHE_NAME in sw.js (e.g. v55) so users receive the update.
+
+## Share this App (APK)
+Put your APK in the same folder as index.html and name it exactly  galmee.apk
+(the file name is set by APK_FILE in index.html). The Share button then
+shares that file where the phone allows it, otherwise it shares the link to it.
+Without galmee.apk, it shares the link to the website instead.
+
+## Check for Updates
+Compares the live sw.js version with the installed one. To publish an update,
+upload the new files and raise CACHE_NAME in sw.js (for example v73).

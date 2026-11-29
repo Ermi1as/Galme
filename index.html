@@ -1444,6 +1444,18 @@
         .detail-list { max-height: 58vh; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; padding-bottom: 6px; -webkit-overflow-scrolling: touch; }
         .detail-list .record-card { margin: 0; }
         .detail-meta { color: var(--text-muted); font-size: 0.82rem; }
+    
+        /* Gradient app-action icons */
+        .settings-icon.icon-green, body.night-mode .settings-icon.icon-green {
+            background: linear-gradient(135deg, #6ee7b7, #059669);
+            color: #ffffff; border: none;
+            box-shadow: 0 6px 14px rgba(16, 185, 129, 0.35);
+        }
+        .settings-icon.icon-blue, body.night-mode .settings-icon.icon-blue {
+            background: linear-gradient(135deg, #60a5fa, #1d4ed8);
+            color: #ffffff; border: none;
+            box-shadow: 0 6px 14px rgba(37, 99, 235, 0.35);
+        }
     </style>
 </head>
 <body>
@@ -1872,6 +1884,24 @@
                             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>
                         </div>
                         <span class="settings-name">Email Support</span>
+                    </div>
+                    <div class="settings-val">&rsaquo;</div>
+                </div>
+            </div>
+
+            <div class="settings-group">
+                <div class="settings-group-label">APP</div>
+                <div class="settings-row" id="checkUpdateRow">
+                    <div class="settings-left">
+                        <div class="settings-icon icon-green"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2" width="12" height="20" rx="3"/><path d="M12 7v7"/><polyline points="9 11.5 12 14.5 15 11.5"/></svg></div>
+                        <span class="settings-name">Check for Updates</span>
+                    </div>
+                    <div class="settings-val"><span id="appVersionLabel"></span> &rsaquo;</div>
+                </div>
+                <div class="settings-row" id="shareAppRow">
+                    <div class="settings-left">
+                        <div class="settings-icon icon-blue"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.6" y1="13.5" x2="15.4" y2="17.5"/><line x1="15.4" y1="6.5" x2="8.6" y2="10.5"/></svg></div>
+                        <span class="settings-name">Share this App</span>
                     </div>
                     <div class="settings-val">&rsaquo;</div>
                 </div>
@@ -4559,6 +4589,87 @@
                 if (reg && reg.active) reg.active.postMessage({ type: 'WIDGET_REFRESH' });
             } catch (_) {}
         }
+
+        // ---- Check for updates ----
+        function currentCacheName() {
+            if (!('caches' in window)) return Promise.resolve(null);
+            return caches.keys().then(keys => keys.filter(k => k.indexOf('bookkeeping-ledger-') === 0).sort().pop() || null).catch(() => null);
+        }
+        function versionLabelFrom(name) { const m = /-(v\d+)$/.exec(name || ''); return m ? m[1] : ''; }
+        currentCacheName().then(n => { const el = document.getElementById('appVersionLabel'); if (el) el.textContent = versionLabelFrom(n); });
+
+        function waitForNewWorker(reg, ms) {
+            return new Promise(resolve => {
+                const t = setTimeout(resolve, ms);
+                const watch = (w) => { if (!w) return; w.addEventListener('statechange', () => { if (w.state === 'activated') { clearTimeout(t); resolve(); } }); };
+                watch(reg.installing); watch(reg.waiting);
+                reg.addEventListener('updatefound', () => watch(reg.installing));
+            });
+        }
+        let updateBusy = false;
+        async function checkForUpdates() {
+            if (updateBusy) return;
+            if (!navigator.onLine) { showToast('No internet connection'); return; }
+            updateBusy = true;
+            showToast('Checking for updates\u2026');
+            try {
+                let remote = null;
+                try {
+                    const txt = await (await fetch('./sw.js?ts=' + Date.now(), { cache: 'no-store' })).text();
+                    const m = txt.match(/CACHE_NAME\s*=\s*'([^']+)'/);
+                    remote = m ? m[1] : null;
+                } catch (_) { showToast('Could not check for updates'); return; }
+                if (!remote) { showToast('Could not check for updates'); return; }
+                const current = await currentCacheName();
+                if (!current || current === remote) {
+                    showToast('You are up to date ' + (versionLabelFrom(remote) ? '(' + versionLabelFrom(remote) + ')' : ''));
+                    return;
+                }
+                try {
+                    const reg = navigator.serviceWorker && await navigator.serviceWorker.getRegistration();
+                    if (reg) { await reg.update(); await waitForNewWorker(reg, 4000); }
+                } catch (_) {}
+                const ok = await askConfirm('Update available', 'A new version (' + (versionLabelFrom(remote) || 'latest') + ') is ready. Reload now to update?', 'Update now', false);
+                if (ok) location.reload();
+            } finally {
+                updateBusy = false;
+            }
+        }
+        document.getElementById('checkUpdateRow').addEventListener('click', checkForUpdates);
+
+        // ---- Share this app (APK file when possible, otherwise the link) ----
+        const APK_FILE = './galmee.apk';
+        async function shareApp() {
+            const title = 'Bookkeeping Ledger';
+            const pageUrl = new URL('./', location.href).href;
+            const apkUrl = new URL(APK_FILE, location.href).href;
+            let apkFound = false;
+            showToast('Preparing\u2026');
+            try {
+                const res = await fetch(apkUrl, { cache: 'no-store' });
+                const type = (res.headers.get('content-type') || '').toLowerCase();
+                if (res.ok && type.indexOf('text/html') === -1) {
+                    apkFound = true;
+                    const blob = await res.blob();
+                    const file = new File([blob], 'Galmee.apk', { type: 'application/vnd.android.package-archive' });
+                    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+                        await navigator.share({ files: [file], title: title, text: title + ' app' });
+                        return;
+                    }
+                }
+            } catch (err) {
+                if (err && err.name === 'AbortError') return;
+            }
+            const link = apkFound ? apkUrl : pageUrl;
+            const text = title + ' - install the app: ' + link;
+            if (navigator.share) {
+                try { await navigator.share({ title: title, text: text, url: link }); return; }
+                catch (err) { if (err && err.name === 'AbortError') return; }
+            }
+            try { await navigator.clipboard.writeText(link); showToast('Link copied. Paste it to share.'); }
+            catch (_) { window.prompt('Copy this link to share the app:', link); }
+        }
+        document.getElementById('shareAppRow').addEventListener('click', shareApp);
 
         // ---- Support team (email) ----
         const SUPPORT_EMAIL = 'Jemmyhouse1@gmail.com';
