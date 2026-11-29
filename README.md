@@ -31,5 +31,13 @@ shares that file where the phone allows it, otherwise it shares the link to it.
 Without galmee.apk, it shares the link to the website instead.
 
 ## Check for Updates
-Compares the live sw.js version with the installed one. To publish an update,
-upload the new files and raise CACHE_NAME in sw.js (for example v73).
+Compares the live sw.js version with APP_BUILD inside index.html. If the server
+is newer it shows what is new (from changelog.json) and refreshes the whole app:
+it removes the service worker and stored files, then reloads from the server.
+If already up to date it offers to refresh the app anyway.
+
+To publish an update:
+1. Change CACHE_NAME in sw.js (for example 'bookkeeping-ledger-v76')
+2. Change APP_BUILD in index.html to the same number ('v76')
+3. Add an entry for v76 to changelog.json (list of short change notes)
+4. Upload all files.

@@ -2597,7 +2597,7 @@
         const MIN_PASSWORD_LENGTH = 6;
 
         // Dark blue in-app confirm dialog; resolves true (OK) or false (Cancel)
-        function askConfirm(title, message, okLabel, danger) {
+        function askConfirm(title, message, okLabel, danger, hideCancel) {
             return new Promise((resolve) => {
                 let overlay = document.getElementById('confirmOverlay');
                 if (!overlay) {
@@ -2620,6 +2620,7 @@
                 document.getElementById('confirmTitle').textContent = title;
                 document.getElementById('confirmMsg').textContent = message;
                 okBtn.textContent = okLabel || 'OK';
+                cancelBtn.style.display = hideCancel ? 'none' : '';
                 okBtn.classList.toggle('neutral', danger === false);
                 overlay.classList.add('open');
                 const finish = (val) => {
@@ -2633,7 +2634,7 @@
                 okBtn.onclick = () => finish(true);
                 cancelBtn.onclick = () => finish(false);
                 overlay.onclick = (e) => { if (e.target === overlay) finish(false); };
-                setTimeout(() => cancelBtn.focus(), 30);
+                setTimeout(() => (hideCancel ? okBtn : cancelBtn).focus(), 30);
             });
         }
 
@@ -4605,52 +4606,92 @@
             } catch (_) {}
         }
 
-        // ---- Check for updates ----
-        function currentCacheName() {
-            if (!('caches' in window)) return Promise.resolve(null);
-            return caches.keys().then(keys => keys.filter(k => k.indexOf('bookkeeping-ledger-') === 0).sort().pop() || null).catch(() => null);
-        }
-        function versionLabelFrom(name) { const m = /-(v\d+)$/.exec(name || ''); return m ? m[1] : ''; }
-        currentCacheName().then(n => { const el = document.getElementById('appVersionLabel'); if (el) el.textContent = versionLabelFrom(n); });
+        // ---- Check for updates: compares builds, shows what's new, then refreshes the whole app ----
+        // Keep APP_BUILD equal to the version number in CACHE_NAME inside sw.js
+        const APP_BUILD = 'v75';
+        function buildNum(v) { return parseInt(String(v || '').replace(/\D/g, ''), 10) || 0; }
+        (function () { const el = document.getElementById('appVersionLabel'); if (el) el.textContent = APP_BUILD; })();
 
-        function waitForNewWorker(reg, ms) {
-            return new Promise(resolve => {
-                const t = setTimeout(resolve, ms);
-                const watch = (w) => { if (!w) return; w.addEventListener('statechange', () => { if (w.state === 'activated') { clearTimeout(t); resolve(); } }); };
-                watch(reg.installing); watch(reg.waiting);
-                reg.addEventListener('updatefound', () => watch(reg.installing));
-            });
+        async function loadChangeNotes(fromBuild, toBuild) {
+            try {
+                const res = await fetch('./changelog.json?_u=' + Date.now(), { cache: 'no-store' });
+                if (!res.ok) return '';
+                const log = await res.json();
+                return Object.keys(log)
+                    .filter(k => buildNum(k) > buildNum(fromBuild) && buildNum(k) <= buildNum(toBuild))
+                    .sort((x, y) => buildNum(y) - buildNum(x))
+                    .map(k => k + '\n' + (log[k] || []).map(line => '\u2022 ' + line).join('\n'))
+                    .join('\n\n');
+            } catch (_) { return ''; }
         }
+
+        // Remove the app's stored files and service worker, then load everything fresh from the server
+        async function hardRefreshApp(newVersion) {
+            showToast('Updating\u2026');
+            try {
+                const probe = await fetch('./index.html?_u=' + Date.now(), { cache: 'no-store' });
+                if (!probe.ok) throw new Error('server');
+            } catch (_) { showToast('Could not reach the server. Update cancelled.'); return; }
+            try { localStorage.setItem('galmee_just_updated', JSON.stringify({ from: APP_BUILD, to: newVersion || APP_BUILD })); } catch (_) {}
+            try {
+                if (navigator.serviceWorker && navigator.serviceWorker.getRegistrations) {
+                    const regs = await navigator.serviceWorker.getRegistrations();
+                    await Promise.all(regs.map(r => r.unregister()));
+                }
+            } catch (_) {}
+            try {
+                if ('caches' in window) {
+                    const keys = await caches.keys();
+                    await Promise.all(keys.map(k => caches.delete(k)));
+                }
+            } catch (_) {}
+            location.replace(location.pathname + '?_u=' + Date.now() + location.hash);
+        }
+
         let updateBusy = false;
         async function checkForUpdates() {
             if (updateBusy) return;
-            if (!navigator.onLine) { showToast('No internet connection'); return; }
             updateBusy = true;
             showToast('Checking for updates\u2026');
             try {
                 let remote = null;
                 try {
-                    const txt = await (await fetch('./sw.js?ts=' + Date.now(), { cache: 'no-store' })).text();
-                    const m = txt.match(/CACHE_NAME\s*=\s*'([^']+)'/);
+                    const res = await fetch('./sw.js?_u=' + Date.now(), { cache: 'no-store' });
+                    if (!res.ok) throw new Error('http ' + res.status);
+                    const m = (await res.text()).match(/CACHE_NAME\s*=\s*'[^']*?(v\d+)'/);
                     remote = m ? m[1] : null;
-                } catch (_) { showToast('Could not check for updates'); return; }
-                if (!remote) { showToast('Could not check for updates'); return; }
-                const current = await currentCacheName();
-                if (!current || current === remote) {
-                    showToast('You are up to date ' + (versionLabelFrom(remote) ? '(' + versionLabelFrom(remote) + ')' : ''));
-                    return;
+                } catch (_) { showToast('Could not reach the server. Check your internet.'); return; }
+                if (!remote) { showToast('Could not read the latest version.'); return; }
+
+                if (buildNum(remote) > buildNum(APP_BUILD)) {
+                    const notes = await loadChangeNotes(APP_BUILD, remote);
+                    const ok = await askConfirm('Update available: ' + APP_BUILD + ' \u2192 ' + remote,
+                        notes ? "What's new:\n\n" + notes : 'A new version is ready.', 'Update now', false);
+                    if (ok) await hardRefreshApp(remote);
+                } else {
+                    const ok = await askConfirm('You are up to date (' + APP_BUILD + ')',
+                        'No newer version was found. Refresh the whole app anyway to clear stored files and load the latest code?', 'Refresh app', false);
+                    if (ok) await hardRefreshApp(APP_BUILD);
                 }
-                try {
-                    const reg = navigator.serviceWorker && await navigator.serviceWorker.getRegistration();
-                    if (reg) { await reg.update(); await waitForNewWorker(reg, 4000); }
-                } catch (_) {}
-                const ok = await askConfirm('Update available', 'A new version (' + (versionLabelFrom(remote) || 'latest') + ') is ready. Reload now to update?', 'Update now', false);
-                if (ok) location.reload();
             } finally {
                 updateBusy = false;
             }
         }
         document.getElementById('checkUpdateRow').addEventListener('click', checkForUpdates);
+
+        // After an update/refresh: tidy the address bar and show what changed
+        (function afterUpdate() {
+            try { if (/[?&]_u=/.test(location.search)) history.replaceState(null, '', location.pathname + location.hash); } catch (_) {}
+            let info = null;
+            try { info = JSON.parse(localStorage.getItem('galmee_just_updated') || 'null'); } catch (_) {}
+            if (!info) return;
+            try { localStorage.removeItem('galmee_just_updated'); } catch (_) {}
+            setTimeout(async () => {
+                const notes = info.from !== APP_BUILD ? await loadChangeNotes(info.from, APP_BUILD) : '';
+                askConfirm(info.from !== APP_BUILD ? 'Updated to ' + APP_BUILD : 'App refreshed (' + APP_BUILD + ')',
+                    notes ? "What's new:\n\n" + notes : 'The app was reloaded with the latest files.', 'OK', false, true);
+            }, 1200);
+        })();
 
         // ---- Share this app (APK file when possible, otherwise the link) ----
         const APK_FILE = './galmee.apk';
