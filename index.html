@@ -1437,6 +1437,13 @@
         .confirm-btn.cancel { background: rgba(255, 255, 255, 0.14); color: #ffffff; }
         .confirm-btn.ok { background: #dc2626; color: #ffffff; }
         .confirm-btn.ok.neutral { background: #2563eb; }
+    
+        /* Tappable Income / Expense on the balance card */
+        .hero-stats .stat-item { cursor: pointer; border-radius: 14px; padding: 6px; margin: -6px; transition: background 0.15s, transform 0.15s; -webkit-tap-highlight-color: transparent; }
+        .hero-stats .stat-item:active { background: rgba(255, 255, 255, 0.14); transform: scale(0.97); }
+        .detail-list { max-height: 58vh; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; padding-bottom: 6px; -webkit-overflow-scrolling: touch; }
+        .detail-list .record-card { margin: 0; }
+        .detail-meta { color: var(--text-muted); font-size: 0.82rem; }
     </style>
 </head>
 <body>
@@ -1672,7 +1679,7 @@
                 <div class="hero-balance" id="heroBalance">0.00 ETB</div>
                 <div class="hero-divider"></div>
                 <div class="hero-stats">
-                    <div class="stat-item">
+                    <div class="stat-item" id="statIncomeBtn" role="button" tabindex="0" aria-label="Show income details">
                         <div class="stat-circle stat-income">
                             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#16a34a" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><polyline points="19 12 12 19 5 12"/></svg>
                         </div>
@@ -1681,7 +1688,7 @@
                             <strong id="heroIncome">0.00 ETB</strong>
                         </div>
                     </div>
-                    <div class="stat-item">
+                    <div class="stat-item" id="statExpenseBtn" role="button" tabindex="0" aria-label="Show expense details">
                         <div class="stat-circle stat-expense">
                             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#dc2626" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="19" x2="12" y2="5"/><polyline points="5 12 12 5 19 12"/></svg>
                         </div>
@@ -2070,6 +2077,17 @@
         </div>
     </div>
 
+    <div class="modal-overlay" id="detailModal">
+        <div class="modal-sheet">
+            <div class="modal-head">
+                <h3 id="detailTitle">Income details</h3>
+                <button class="close-modal" id="closeDetailModal">&times;</button>
+            </div>
+            <div id="detailSummary" style="display:flex; justify-content:space-between; align-items:baseline; margin-bottom:10px;"></div>
+            <div id="detailList" class="detail-list"></div>
+        </div>
+    </div>
+
     <div class="modal-overlay" id="eventModal">
         <div class="modal-sheet">
             <div class="modal-head">
@@ -2181,6 +2199,7 @@
         };
 
         let activeTab = 'records';
+        let detailType = null;
         let budgetSubTab = 'expense';
         let reportPeriod = 'monthly';
         let hideBalances = false;
@@ -3437,6 +3456,60 @@
             fab.style.display = (activeTab === 'records' || activeTab === 'budget' || activeTab === 'events') ? 'flex' : 'none';
         }
 
+        // ---- Income / Expense details (tap the figures on the balance card) ----
+        function renderDetailModal() {
+            if (!detailType) return;
+            const isInc = detailType === 'income';
+            const list = records.filter(r => r.type === detailType);
+            const total = list.reduce((sum, r) => sum + r.amount, 0);
+            document.getElementById('detailTitle').textContent = isInc ? 'Income details' : 'Expense details';
+            document.getElementById('detailSummary').innerHTML =
+                `<strong class="${isInc ? 'amount-pos' : 'amount-neg'}" style="font-size:1.25rem;">${isInc ? '+ ' : '- '}${formatMoney(total)}</strong>` +
+                `<span class="detail-meta">${list.length} record${list.length === 1 ? '' : 's'}</span>`;
+            const box = document.getElementById('detailList');
+            if (!list.length) {
+                box.innerHTML = `<div class="empty-center" style="min-height:160px;"><p>No ${detailType} records yet.</p></div>`;
+                return;
+            }
+            box.innerHTML = list.map(rec => {
+                const dateDisplay = settings.ethCal ? (formatEthiopian(rec.isoDate) || rec.ethDate || rec.isoDate) : rec.isoDate;
+                const sub = [dateDisplay, rec.account || 'Cash', rec.note].filter(Boolean).map(escapeHtml).join(' \u2022 ');
+                return `
+                <div class="record-card">
+                    <div class="record-left">
+                        <div class="cat-icon-box">${getCategoryIcon(rec.category)}</div>
+                        <div class="record-info">
+                            <div class="record-title">${escapeHtml(rec.category)}</div>
+                            <div class="record-sub">${sub}</div>
+                        </div>
+                    </div>
+                    <div class="record-right">
+                        <span class="${isInc ? 'amount-pos' : 'amount-neg'}">${isInc ? '+ ' : '- '}${formatMoney(rec.amount)}</span>
+                        <button class="trash-btn" onclick="deleteRecord(${rec.id})" aria-label="Delete">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+                        </button>
+                    </div>
+                </div>`;
+            }).join('');
+        }
+        function openDetailModal(type) {
+            detailType = type;
+            renderDetailModal();
+            document.getElementById('detailModal').classList.add('open');
+        }
+        function closeDetailModal() {
+            detailType = null;
+            document.getElementById('detailModal').classList.remove('open');
+        }
+        ['statIncomeBtn', 'statExpenseBtn'].forEach(id => {
+            const el = document.getElementById(id);
+            const type = id === 'statIncomeBtn' ? 'income' : 'expense';
+            el.addEventListener('click', () => openDetailModal(type));
+            el.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openDetailModal(type); } });
+        });
+        document.getElementById('closeDetailModal').addEventListener('click', closeDetailModal);
+        document.getElementById('detailModal').addEventListener('click', (e) => { if (e.target.id === 'detailModal') closeDetailModal(); });
+
         function switchTab(tab) {
             activeTab = tab;
             try { localStorage.setItem(LAST_TAB_KEY, tab); } catch (_) {}
@@ -3520,6 +3593,7 @@
 
             renderReports();
             renderEvents();
+            if (detailType) renderDetailModal();
         }
 
         function renderReports() {
