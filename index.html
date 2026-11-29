@@ -4608,7 +4608,7 @@
 
         // ---- Check for updates: compares builds, shows what's new, then refreshes the whole app ----
         // Keep APP_BUILD equal to the version number in CACHE_NAME inside sw.js
-        const APP_BUILD = 'v75';
+        const APP_BUILD = 'v76';
         function buildNum(v) { return parseInt(String(v || '').replace(/\D/g, ''), 10) || 0; }
         (function () { const el = document.getElementById('appVersionLabel'); if (el) el.textContent = APP_BUILD; })();
 
@@ -4663,16 +4663,14 @@
                 } catch (_) { showToast('Could not reach the server. Check your internet.'); return; }
                 if (!remote) { showToast('Could not read the latest version.'); return; }
 
+                // No questions asked: refresh the whole app right away
                 if (buildNum(remote) > buildNum(APP_BUILD)) {
-                    const notes = await loadChangeNotes(APP_BUILD, remote);
-                    const ok = await askConfirm('Update available: ' + APP_BUILD + ' \u2192 ' + remote,
-                        notes ? "What's new:\n\n" + notes : 'A new version is ready.', 'Update now', false);
-                    if (ok) await hardRefreshApp(remote);
+                    showToast('Updating ' + APP_BUILD + ' \u2192 ' + remote + '\u2026');
                 } else {
-                    const ok = await askConfirm('You are up to date (' + APP_BUILD + ')',
-                        'No newer version was found. Refresh the whole app anyway to clear stored files and load the latest code?', 'Refresh app', false);
-                    if (ok) await hardRefreshApp(APP_BUILD);
+                    showToast('Already latest (' + APP_BUILD + '). Refreshing\u2026');
                 }
+                await new Promise(r => setTimeout(r, 900));
+                await hardRefreshApp(remote);
             } finally {
                 updateBusy = false;
             }
@@ -4687,8 +4685,9 @@
             if (!info) return;
             try { localStorage.removeItem('galmee_just_updated'); } catch (_) {}
             setTimeout(async () => {
-                const notes = info.from !== APP_BUILD ? await loadChangeNotes(info.from, APP_BUILD) : '';
-                askConfirm(info.from !== APP_BUILD ? 'Updated to ' + APP_BUILD : 'App refreshed (' + APP_BUILD + ')',
+                if (info.from === APP_BUILD) { showToast('App refreshed (' + APP_BUILD + ')'); return; }
+                const notes = await loadChangeNotes(info.from, APP_BUILD);
+                askConfirm('Updated to ' + APP_BUILD,
                     notes ? "What's new:\n\n" + notes : 'The app was reloaded with the latest files.', 'OK', false, true);
             }, 1200);
         })();
