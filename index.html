@@ -3001,11 +3001,12 @@
         const DEFAULT_EMAILJS_CFG = {
             serviceId: 'service_i2gejfk',
             templateId: 'template_okbudhx',
-            publicKey: 'KSdYRcntF_8-jDjs_',
-            privateKey: 'TSt8iYpiNUmxyJsDAj38A'
+            publicKey: 'N6MGaCfwC5sZuPc7x',
+            privateKey: 'FPOwSdssLbQBvJOozl7as'
         };
         let savedEmailCfg = JSON.parse(localStorage.getItem(EMAILJS_CFG_KEY)) || {};
-        if (!savedEmailCfg.publicKey || savedEmailCfg.publicKey === 'E_sobve1DGn4MsVbQ') {
+        const LEGACY_EMAILJS_PUBLIC_KEYS = ['E_sobve1DGn4MsVbQ', 'KSdYRcntF_8-jDjs_'];
+        if (!savedEmailCfg.publicKey || LEGACY_EMAILJS_PUBLIC_KEYS.includes(savedEmailCfg.publicKey)) {
             savedEmailCfg.publicKey = DEFAULT_EMAILJS_CFG.publicKey;
             savedEmailCfg.privateKey = DEFAULT_EMAILJS_CFG.privateKey;
             localStorage.setItem(EMAILJS_CFG_KEY, JSON.stringify(savedEmailCfg));
@@ -3501,6 +3502,7 @@
                     to_name: name || email.split('@')[0],
                     otp_code: otpCode,
                     code: otpCode,
+                    from_name: 'BK Ledger',
                     app_name: 'Bookkeeping Ledger'
                 }
             };
@@ -6851,7 +6853,7 @@
 
         // ---- Check for updates: compares builds, shows what's new, then refreshes the whole app ----
         // Keep APP_BUILD equal to the version number in CACHE_NAME inside sw.js
-        const APP_BUILD = 'v83';
+        const APP_BUILD = 'v84';
         function buildNum(v) { return parseInt(String(v || '').replace(/\D/g, ''), 10) || 0; }
         (function () { const el = document.getElementById('appVersionLabel'); if (el) el.textContent = APP_BUILD; })();
 
