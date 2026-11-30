@@ -1197,9 +1197,14 @@
         }
 
         .modal-sheet {
+            background: linear-gradient(165deg, rgba(255, 255, 255, 0.96), rgba(245, 249, 255, 0.93));
+            backdrop-filter: blur(22px) saturate(175%);
+            -webkit-backdrop-filter: blur(22px) saturate(175%);
+            border-top: 1px solid rgba(255, 255, 255, 0.9);
+            box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.95), 0 -10px 30px rgba(15, 23, 42, 0.14);
+        }
+        body.night-mode .modal-sheet {
             background: var(--liquid-surface-strong);
-            backdrop-filter: blur(22px) saturate(170%);
-            -webkit-backdrop-filter: blur(22px) saturate(170%);
             border-top: 1px solid var(--liquid-border);
         }
 
@@ -1222,42 +1227,50 @@
             left: max(18px, calc(50vw - 222px));
         }
 
-        /* Merged '+' Add Record Option List */
+        /* Merged '+' Add Record Row & Column Grid (2x2) */
         .add-option-list {
-            display: flex;
-            flex-direction: column;
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
             gap: 10px;
             margin-top: 4px;
         }
         .add-option-item {
             width: 100%;
             display: flex;
-            align-items: center;
+            flex-direction: column;
+            align-items: flex-start;
             justify-content: space-between;
-            gap: 12px;
-            padding: 13px 14px;
-            border-radius: 14px;
-            border: 1px solid var(--border);
-            background: var(--bg);
+            gap: 10px;
+            padding: 13px 12px;
+            border-radius: 15px;
+            border: 1px solid rgba(255, 255, 255, 0.85);
+            background: linear-gradient(160deg, rgba(255, 255, 255, 0.95), rgba(243, 247, 255, 0.90));
+            box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.95), 0 4px 12px rgba(15, 23, 42, 0.06);
             color: var(--text);
             text-align: left;
             cursor: pointer;
             transition: transform 0.12s, background 0.15s, border-color 0.15s;
         }
-        .add-option-item:active {
-            transform: scale(0.985);
-            border-color: #2563eb;
-            background: rgba(37, 99, 235, 0.08);
+        body.night-mode .add-option-item {
+            background: var(--bg);
+            border-color: var(--border);
+            box-shadow: none;
         }
-        .add-option-left {
+        .add-option-item:active {
+            transform: scale(0.975);
+            border-color: #2563eb;
+            background: rgba(37, 99, 235, 0.10);
+        }
+        .add-option-top {
+            width: 100%;
             display: flex;
             align-items: center;
-            gap: 12px;
-            min-width: 0;
+            justify-content: space-between;
+            gap: 8px;
         }
         .add-option-icon {
-            width: 42px;
-            height: 42px;
+            width: 40px;
+            height: 40px;
             border-radius: 12px;
             background: linear-gradient(145deg, #183e8a, #2563eb);
             color: #ffffff;
@@ -1270,16 +1283,18 @@
         .add-option-text {
             display: flex;
             flex-direction: column;
-            gap: 2px;
+            gap: 3px;
             min-width: 0;
+            width: 100%;
         }
         .add-option-title {
-            font-size: 0.94rem;
+            font-size: 0.90rem;
             font-weight: 700;
             color: var(--text);
+            line-height: 1.25;
         }
         .add-option-desc {
-            font-size: 0.78rem;
+            font-size: 0.74rem;
             color: var(--text-muted);
             line-height: 1.3;
         }
@@ -1867,9 +1882,114 @@
         }
         .stm-chips button.active { background: #2563eb; border-color: #2563eb; color: #ffffff; }
         .stm-dates { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
-        .stm-dates input, .stm-select {
-            flex: 1; min-width: 0; width: 100%; padding: 10px 10px; border-radius: 10px;
-            border: 1px solid var(--border); background: var(--bg); color: var(--text); font-size: 1rem;
+        .stm-dates input, .stm-select, .stm-picker-btn {
+            flex: 1; min-width: 0; width: 100%; padding: 10px 11px; border-radius: 12px;
+            border: 1px solid rgba(203, 213, 225, 0.85);
+            background: linear-gradient(160deg, rgba(255, 255, 255, 0.96), rgba(244, 248, 255, 0.92));
+            box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.95), 0 2px 6px rgba(15, 23, 42, 0.04);
+            color: #111827; font-size: 0.94rem; font-weight: 600;
+            color-scheme: light;
+        }
+        body.night-mode .stm-dates input,
+        body.night-mode .stm-select,
+        body.night-mode .stm-picker-btn {
+            background: var(--bg);
+            border-color: var(--border);
+            color: var(--text);
+            box-shadow: none;
+            color-scheme: dark;
+        }
+        .stm-picker-btn {
+            display: flex; align-items: center; justify-content: space-between; gap: 6px;
+            cursor: pointer; text-align: left;
+        }
+        .stm-picker-btn span {
+            overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+        }
+        .stm-picker-btn:focus, .stm-picker-btn.open {
+            outline: none;
+            border-color: #2563eb;
+            box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.16);
+        }
+
+        /* Static White Liquid Picker Sheet (replaces dark OS select popup) */
+        #stmLiquidPickerModal {
+            z-index: 130;
+            background: rgba(15, 23, 42, 0.34);
+            backdrop-filter: blur(4px);
+            -webkit-backdrop-filter: blur(4px);
+        }
+        #stmLiquidPickerModal .modal-sheet {
+            background: linear-gradient(170deg, rgba(255, 255, 255, 0.98), rgba(244, 248, 255, 0.96));
+            color: #111827;
+            border-top: 1px solid rgba(255, 255, 255, 0.95);
+            box-shadow: inset 0 1px 0 #ffffff, 0 -12px 34px rgba(15, 23, 42, 0.16);
+        }
+        #stmLiquidPickerModal .modal-head h3 {
+            color: #0f172a;
+        }
+        #stmLiquidPickerModal .close-modal {
+            background: #eef2f6;
+            color: #1e293b;
+        }
+        .stm-liq-search {
+            display: flex; align-items: center; gap: 8px;
+            padding: 9px 12px; margin-bottom: 10px;
+            border-radius: 12px;
+            border: 1px solid #dbe4f0;
+            background: rgba(255, 255, 255, 0.92);
+            color: #64748b;
+        }
+        .stm-liq-search input {
+            flex: 1; min-width: 0; border: none; outline: none;
+            background: transparent; color: #111827; font-size: 0.95rem;
+        }
+        .stm-liq-list {
+            display: flex; flex-direction: column; gap: 6px;
+            max-height: 54dvh; overflow-y: auto;
+            padding-bottom: 6px;
+            -webkit-overflow-scrolling: touch;
+        }
+        .stm-liq-group {
+            font-size: 0.74rem; font-weight: 800; letter-spacing: 0.06em;
+            text-transform: uppercase; color: #183e8a;
+            padding: 8px 4px 2px;
+        }
+        .stm-liq-opt {
+            width: 100%;
+            display: flex; align-items: center; justify-content: space-between; gap: 10px;
+            padding: 12px 14px;
+            border-radius: 12px;
+            border: 1px solid #e2e8f0;
+            background: rgba(255, 255, 255, 0.94);
+            color: #111827;
+            font-size: 0.93rem; font-weight: 600;
+            text-align: left; cursor: pointer;
+            transition: background 0.12s, border-color 0.12s;
+        }
+        .stm-liq-opt:active {
+            background: #eff6ff;
+            border-color: #2563eb;
+        }
+        .stm-liq-opt.selected {
+            background: linear-gradient(135deg, rgba(239, 246, 255, 0.98), rgba(219, 234, 254, 0.92));
+            border-color: #2563eb;
+            color: #183e8a;
+            font-weight: 700;
+        }
+        .stm-liq-radio {
+            width: 19px; height: 19px; border-radius: 50%;
+            border: 2px solid #94a3b8;
+            display: inline-flex; align-items: center; justify-content: center;
+            flex-shrink: 0;
+        }
+        .stm-liq-opt.selected .stm-liq-radio {
+            border-color: #2563eb;
+        }
+        .stm-liq-opt.selected .stm-liq-radio::after {
+            content: "";
+            width: 9px; height: 9px; border-radius: 50%;
+            background: #2563eb;
         }
         .stm-two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
         .stm-summary { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin: 14px 0 8px; }
@@ -2148,6 +2268,7 @@
         <!-- 2. REPORT VIEW -->
         <section id="view-report" class="view-section">
             <div class="segmented-control">
+                <button class="seg-btn" data-period="daily" data-i18n="daily">Daily</button>
                 <button class="seg-btn" data-period="weekly" data-i18n="weekly">Weekly</button>
                 <button class="seg-btn active" data-period="monthly" data-i18n="monthly">Monthly</button>
                 <button class="seg-btn" data-period="yearly" data-i18n="yearly">Yearly</button>
@@ -2400,56 +2521,56 @@
                 <button class="close-modal" id="closeAddOptionsModal">&times;</button>
             </div>
             <div class="add-option-list" role="menu">
-                <button type="button" class="add-option-item" id="optManualRecord" role="menuitem">
-                    <div class="add-option-left">
-                        <span class="add-option-icon">
-                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
-                        </span>
-                        <div class="add-option-text">
-                            <span class="add-option-title">Manual Record</span>
-                            <span class="add-option-desc">Enter income or expense details manually</span>
-                        </div>
-                    </div>
-                    <svg class="add-option-arrow" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
-                </button>
-
-                <button type="button" class="add-option-item" id="optScanQrReceipt" role="menuitem">
-                    <div class="add-option-left">
-                        <span class="add-option-icon">
-                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3z"/><path d="M18 14h3v3h-3z"/><path d="M14 18h3v3h-3z"/><path d="M18 18h3v3h-3z"/></svg>
-                        </span>
-                        <div class="add-option-text">
-                            <span class="add-option-title">Scan QR Receipt</span>
-                            <span class="add-option-desc">Scan receipt QR code with camera or QR image</span>
-                        </div>
-                    </div>
-                    <svg class="add-option-arrow" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
-                </button>
-
-                <button type="button" class="add-option-item" id="optScanSmsReceipt" role="menuitem">
-                    <div class="add-option-left">
-                        <span class="add-option-icon">
-                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
-                        </span>
-                        <div class="add-option-text">
-                            <span class="add-option-title">Scan SMS Receipt</span>
-                            <span class="add-option-desc">Take a photo or pick an SMS receipt screenshot</span>
-                        </div>
-                    </div>
-                    <svg class="add-option-arrow" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
-                </button>
-
                 <button type="button" class="add-option-item" id="optPasteSmsReceipt" role="menuitem">
-                    <div class="add-option-left">
+                    <div class="add-option-top">
                         <span class="add-option-icon">
                             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1" ry="1"/></svg>
                         </span>
-                        <div class="add-option-text">
-                            <span class="add-option-title">Paste SMS Receipt</span>
-                            <span class="add-option-desc">Paste copied bank or wallet SMS receipt text</span>
-                        </div>
+                        <svg class="add-option-arrow" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
                     </div>
-                    <svg class="add-option-arrow" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+                    <div class="add-option-text">
+                        <span class="add-option-title">Paste SMS</span>
+                        <span class="add-option-desc">Paste copied bank or wallet SMS text</span>
+                    </div>
+                </button>
+
+                <button type="button" class="add-option-item" id="optManualRecord" role="menuitem">
+                    <div class="add-option-top">
+                        <span class="add-option-icon">
+                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+                        </span>
+                        <svg class="add-option-arrow" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+                    </div>
+                    <div class="add-option-text">
+                        <span class="add-option-title">Manual Add</span>
+                        <span class="add-option-desc">Enter income or expense manually</span>
+                    </div>
+                </button>
+
+                <button type="button" class="add-option-item" id="optScanSmsReceipt" role="menuitem">
+                    <div class="add-option-top">
+                        <span class="add-option-icon">
+                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+                        </span>
+                        <svg class="add-option-arrow" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+                    </div>
+                    <div class="add-option-text">
+                        <span class="add-option-title">From Screenshot</span>
+                        <span class="add-option-desc">Take photo or pick receipt screenshot</span>
+                    </div>
+                </button>
+
+                <button type="button" class="add-option-item" id="optScanQrReceipt" role="menuitem">
+                    <div class="add-option-top">
+                        <span class="add-option-icon">
+                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3z"/><path d="M18 14h3v3h-3z"/><path d="M14 18h3v3h-3z"/><path d="M18 18h3v3h-3z"/></svg>
+                        </span>
+                        <svg class="add-option-arrow" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+                    </div>
+                    <div class="add-option-text">
+                        <span class="add-option-title">QR Code Scan</span>
+                        <span class="add-option-desc">Scan receipt QR via camera or image</span>
+                    </div>
                 </button>
             </div>
         </div>
@@ -2707,6 +2828,8 @@
 
             <div class="stm-label">Date</div>
             <div class="stm-chips" id="stmDays">
+                <button type="button" data-days="today">Today</button>
+                <button type="button" data-days="month">This Month</button>
                 <button type="button" data-days="30">Last 30 Days</button>
                 <button type="button" data-days="60">Last 60 Days</button>
                 <button type="button" data-days="90">Last 90 Days</button>
@@ -2729,11 +2852,19 @@
             <div class="stm-two">
                 <div>
                     <div class="stm-label">Account</div>
-                    <select id="stmAccount" class="stm-select"></select>
+                    <select id="stmAccount" class="stm-select" style="display:none;" tabindex="-1" aria-hidden="true"></select>
+                    <button type="button" class="stm-picker-btn" id="stmAccountBtn" aria-haspopup="listbox">
+                        <span id="stmAccountBtnLabel">All accounts</span>
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+                    </button>
                 </div>
                 <div>
                     <div class="stm-label">Category</div>
-                    <select id="stmCategory" class="stm-select"></select>
+                    <select id="stmCategory" class="stm-select" style="display:none;" tabindex="-1" aria-hidden="true"></select>
+                    <button type="button" class="stm-picker-btn" id="stmCategoryBtn" aria-haspopup="listbox">
+                        <span id="stmCategoryBtnLabel">All categories</span>
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+                    </button>
                 </div>
             </div>
 
@@ -2745,6 +2876,21 @@
                 <button type="button" class="submit-btn" id="stmCsv">Download statement (CSV)</button>
                 <button type="button" class="secondary-btn" id="stmPdf">PDF / Print</button>
             </div>
+        </div>
+    </div>
+
+    <!-- STATIC WHITE LIQUID PICKER SHEET FOR FILTER ACCOUNT / CATEGORY -->
+    <div class="modal-overlay" id="stmLiquidPickerModal">
+        <div class="modal-sheet">
+            <div class="modal-head">
+                <h3 id="stmLiquidPickerTitle">Select Account</h3>
+                <button class="close-modal" id="closeStmLiquidPicker">&times;</button>
+            </div>
+            <div class="stm-liq-search">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.5" y2="16.5"/></svg>
+                <input type="text" id="stmLiquidPickerSearch" inputmode="search" autocomplete="off" placeholder="Search...">
+            </div>
+            <div class="stm-liq-list" id="stmLiquidPickerList" role="listbox"></div>
         </div>
     </div>
 
@@ -3883,6 +4029,7 @@
                 expense: 'Expense',
                 expenses: 'Expenses',
                 recentRecords: 'Recent Records',
+                daily: 'Daily',
                 weekly: 'Weekly',
                 monthly: 'Monthly',
                 yearly: 'Yearly',
@@ -3918,6 +4065,7 @@
                 expense: 'Baasii',
                 expenses: 'Baasiiwwan',
                 recentRecords: 'Galmeewwan Dhiyoo',
+                daily: 'Guyyaa',
                 weekly: 'Torbanii',
                 monthly: 'Ji\'aa',
                 yearly: 'Waggaa',
@@ -3953,6 +4101,7 @@
                 expense: 'ወጪ',
                 expenses: 'ወጪዎች',
                 recentRecords: 'የቅርብ ጊዜ መዝገቦች',
+                daily: 'ዕለታዊ',
                 weekly: 'ሳምንታዊ',
                 monthly: 'ወርሃዊ',
                 yearly: 'ዓመታዊ',
@@ -3988,6 +4137,7 @@
                 expense: 'ወጻኢ',
                 expenses: 'ወጻኢታት',
                 recentRecords: 'ናይ ቀረባ ግዜ መዝገባት',
+                daily: 'ዕለታዊ',
                 weekly: 'ሰሙናዊ',
                 monthly: 'ወርሓዊ',
                 yearly: 'ዓመታዊ',
@@ -4023,6 +4173,7 @@
                 expense: 'Kharash',
                 expenses: 'Kharashyada',
                 recentRecords: 'Diiwaannadii Ugu Dambeeyay',
+                daily: 'Maalinle',
                 weekly: 'Toddobaadle',
                 monthly: 'Bille',
                 yearly: 'Sannadle',
@@ -4254,10 +4405,12 @@
         }
 
         function renderReports() {
-            const mult = reportPeriod === 'weekly' ? 0.25 : (reportPeriod === 'yearly' ? 12 : 1);
-            const days = reportPeriod === 'weekly' ? 7 : (reportPeriod === 'yearly' ? 365 : 26);
+            const isDaily = reportPeriod === 'daily';
+            const mult = isDaily ? 1 : (reportPeriod === 'weekly' ? 0.25 : (reportPeriod === 'yearly' ? 12 : 1));
+            const days = isDaily ? 1 : (reportPeriod === 'weekly' ? 7 : (reportPeriod === 'yearly' ? 365 : 26));
 
-            const expenses = records.filter(r => r.type === 'expense');
+            const allExpenses = records.filter(r => r.type === 'expense');
+            const expenses = isDaily ? allExpenses.filter(r => r.isoDate === todayIso()) : allExpenses;
             const totalSpent = expenses.reduce((s, r) => s + r.amount, 0) * mult;
             const dailyAvg = totalSpent / days;
 
@@ -6410,6 +6563,14 @@
         }
         function stmRange(st) {
             if (st.days === 'all') return { from: '', to: '' };
+            if (st.days === 'today') {
+                const t = todayIso();
+                return { from: t, to: t };
+            }
+            if (st.days === 'month') {
+                const t = todayIso();
+                return { from: t.slice(0, 8) + '01', to: t };
+            }
             if (typeof st.days === 'number') return { from: stmIsoOffset(st.days - 1), to: todayIso() };
             return { from: st.from, to: st.to };
         }
@@ -6529,6 +6690,12 @@
         }
 
         // ---- modal UI ----
+        function stmSyncPickerLabels() {
+            const accLabel = document.getElementById('stmAccountBtnLabel');
+            const catLabel = document.getElementById('stmCategoryBtnLabel');
+            if (accLabel) accLabel.textContent = stm.account || 'All accounts';
+            if (catLabel) catLabel.textContent = stm.category || 'All categories';
+        }
         function stmFillSelects() {
             const accSel = document.getElementById('stmAccount');
             accSel.innerHTML = '<option value="">All accounts</option>' + document.getElementById('recAccount').innerHTML;
@@ -6538,7 +6705,81 @@
             if (stm.category && cats.indexOf(stm.category) === -1) stm.category = '';
             catSel.innerHTML = '<option value="">All categories</option>' + cats.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('');
             catSel.value = stm.category;
+            stmSyncPickerLabels();
         }
+
+        let stmActivePickerKind = null;
+        function renderStmLiquidPickerList(filterQuery) {
+            const listEl = document.getElementById('stmLiquidPickerList');
+            const q = (filterQuery || '').trim().toLowerCase();
+            const isAcc = stmActivePickerKind === 'account';
+            const selEl = document.getElementById(isAcc ? 'stmAccount' : 'stmCategory');
+            const currentVal = isAcc ? stm.account : stm.category;
+
+            let htmlOut = '';
+            let matchCount = 0;
+            Array.from(selEl.children).forEach(node => {
+                if (node.tagName === 'OPTGROUP') {
+                    const groupOpts = Array.from(node.children).filter(o => !q || o.textContent.toLowerCase().includes(q) || node.label.toLowerCase().includes(q));
+                    if (groupOpts.length) {
+                        htmlOut += `<div class="stm-liq-group">${escapeHtml(node.label)}</div>`;
+                        groupOpts.forEach(o => {
+                            const sel = o.value === currentVal;
+                            matchCount++;
+                            htmlOut += `<button type="button" class="stm-liq-opt${sel ? ' selected' : ''}" data-val="${escapeHtml(o.value)}" role="option" aria-selected="${sel}"><span>${escapeHtml(o.textContent)}</span><span class="stm-liq-radio"></span></button>`;
+                        });
+                    }
+                } else if (node.tagName === 'OPTION') {
+                    if (!q || node.textContent.toLowerCase().includes(q)) {
+                        const sel = node.value === currentVal;
+                        matchCount++;
+                        htmlOut += `<button type="button" class="stm-liq-opt${sel ? ' selected' : ''}" data-val="${escapeHtml(node.value)}" role="option" aria-selected="${sel}"><span>${escapeHtml(node.textContent)}</span><span class="stm-liq-radio"></span></button>`;
+                    }
+                }
+            });
+            if (!matchCount) {
+                htmlOut = '<div class="stm-empty">No matching option found.</div>';
+            }
+            listEl.innerHTML = htmlOut;
+        }
+        function openStmLiquidPicker(kind) {
+            stmActivePickerKind = kind;
+            stmFillSelects();
+            document.getElementById('stmLiquidPickerTitle').textContent = kind === 'account' ? 'Select Account' : 'Select Category';
+            const searchInp = document.getElementById('stmLiquidPickerSearch');
+            searchInp.value = '';
+            searchInp.placeholder = kind === 'account' ? 'Search account or bank...' : 'Search category...';
+            renderStmLiquidPickerList('');
+            document.getElementById('stmLiquidPickerModal').classList.add('open');
+        }
+        function closeStmLiquidPicker() {
+            document.getElementById('stmLiquidPickerModal').classList.remove('open');
+            stmActivePickerKind = null;
+        }
+        document.getElementById('stmAccountBtn').addEventListener('click', () => openStmLiquidPicker('account'));
+        document.getElementById('stmCategoryBtn').addEventListener('click', () => openStmLiquidPicker('category'));
+        document.getElementById('closeStmLiquidPicker').addEventListener('click', closeStmLiquidPicker);
+        document.getElementById('stmLiquidPickerModal').addEventListener('click', (e) => {
+            if (e.target.id === 'stmLiquidPickerModal') closeStmLiquidPicker();
+        });
+        document.getElementById('stmLiquidPickerSearch').addEventListener('input', (e) => {
+            renderStmLiquidPickerList(e.target.value);
+        });
+        document.getElementById('stmLiquidPickerList').addEventListener('click', (e) => {
+            const btn = e.target.closest('.stm-liq-opt');
+            if (!btn) return;
+            const val = btn.dataset.val;
+            if (stmActivePickerKind === 'account') {
+                stm.account = val;
+                document.getElementById('stmAccount').value = val;
+            } else if (stmActivePickerKind === 'category') {
+                stm.category = val;
+                document.getElementById('stmCategory').value = val;
+            }
+            stmSyncPickerLabels();
+            renderStatementResults();
+            closeStmLiquidPicker();
+        });
         function renderStatementResults() {
             const list = stmFiltered(stm);
             const t = stmTotals(list);
@@ -6580,7 +6821,8 @@
         document.getElementById('stmQuery').addEventListener('input', (e) => { stm.query = e.target.value; renderStatementResults(); });
         document.getElementById('stmDays').addEventListener('click', (e) => {
             const b = e.target.closest('button'); if (!b) return;
-            stm.days = b.dataset.days === 'all' ? 'all' : Number(b.dataset.days);
+            const d = b.dataset.days;
+            stm.days = (d === 'all' || d === 'today' || d === 'month') ? d : Number(d);
             renderStatement();
         });
         document.getElementById('stmTypes').addEventListener('click', (e) => {
@@ -6603,7 +6845,7 @@
 
         // ---- Check for updates: compares builds, shows what's new, then refreshes the whole app ----
         // Keep APP_BUILD equal to the version number in CACHE_NAME inside sw.js
-        const APP_BUILD = 'v81';
+        const APP_BUILD = 'v82';
         function buildNum(v) { return parseInt(String(v || '').replace(/\D/g, ''), 10) || 0; }
         (function () { const el = document.getElementById('appVersionLabel'); if (el) el.textContent = APP_BUILD; })();
 
