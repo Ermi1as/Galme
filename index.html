@@ -3001,17 +3001,20 @@
         const DEFAULT_EMAILJS_CFG = {
             serviceId: 'service_i2gejfk',
             templateId: 'template_okbudhx',
-            publicKey: 'E_sobve1DGn4MsVbQ'
+            publicKey: 'KSdYRcntF_8-jDjs_',
+            privateKey: 'TSt8iYpiNUmxyJsDAj38A'
         };
         let savedEmailCfg = JSON.parse(localStorage.getItem(EMAILJS_CFG_KEY)) || {};
-        if (savedEmailCfg.publicKey === 'E_sobve1DGn4MsVbQ') {
-            savedEmailCfg.publicKey = 'E_sobve1DGn4MsVbQ';
+        if (!savedEmailCfg.publicKey || savedEmailCfg.publicKey === 'E_sobve1DGn4MsVbQ') {
+            savedEmailCfg.publicKey = DEFAULT_EMAILJS_CFG.publicKey;
+            savedEmailCfg.privateKey = DEFAULT_EMAILJS_CFG.privateKey;
             localStorage.setItem(EMAILJS_CFG_KEY, JSON.stringify(savedEmailCfg));
         }
         let emailConfig = {
             serviceId: savedEmailCfg.serviceId || DEFAULT_EMAILJS_CFG.serviceId,
             templateId: savedEmailCfg.templateId || DEFAULT_EMAILJS_CFG.templateId,
-            publicKey: savedEmailCfg.publicKey || DEFAULT_EMAILJS_CFG.publicKey
+            publicKey: savedEmailCfg.publicKey || DEFAULT_EMAILJS_CFG.publicKey,
+            privateKey: savedEmailCfg.privateKey || DEFAULT_EMAILJS_CFG.privateKey
         };
 
         let usersDb = JSON.parse(localStorage.getItem(USERS_DB_KEY)) || {};
@@ -3501,6 +3504,9 @@
                     app_name: 'Bookkeeping Ledger'
                 }
             };
+            if (emailConfig.privateKey) {
+                payload.accessToken = emailConfig.privateKey;
+            }
 
             const response = await fetch('https://api.emailjs.com/api/v1.0/email/send', {
                 method: 'POST',
@@ -6845,7 +6851,7 @@
 
         // ---- Check for updates: compares builds, shows what's new, then refreshes the whole app ----
         // Keep APP_BUILD equal to the version number in CACHE_NAME inside sw.js
-        const APP_BUILD = 'v82';
+        const APP_BUILD = 'v83';
         function buildNum(v) { return parseInt(String(v || '').replace(/\D/g, ''), 10) || 0; }
         (function () { const el = document.getElementById('appVersionLabel'); if (el) el.textContent = APP_BUILD; })();
 
