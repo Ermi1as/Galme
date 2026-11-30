@@ -1475,6 +1475,50 @@
             align-items: center; justify-content: center; font-size: 1rem; line-height: 1; padding: 0;
         }
         .chip-nomatch { grid-column: 1 / -1; text-align: center; color: var(--text-muted); font-size: 0.9rem; padding: 14px 0; }
+    
+        /* Search, filter and statement */
+        .stm-toolbar { display: flex; gap: 8px; align-items: stretch; margin: 0 0 12px; }
+        .stm-search {
+            flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px;
+            padding: 10px 12px; border-radius: 12px; border: 1px solid var(--border);
+            background: var(--card-bg); color: var(--text-muted); font-size: 0.9rem; text-align: left; cursor: pointer;
+        }
+        .stm-search span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .stm-icon {
+            width: 44px; border-radius: 12px; border: 1px solid var(--border);
+            background: var(--card-bg); color: var(--icon-color, #183e8a); cursor: pointer;
+            display: flex; align-items: center; justify-content: center;
+        }
+        .stm-icon:active, .stm-search:active { background: var(--icon-box-bg); }
+        .stm-searchbox {
+            display: flex; align-items: center; gap: 8px; padding: 10px 12px; margin-bottom: 4px;
+            border-radius: 12px; border: 1px solid var(--border); background: var(--bg); color: var(--text-muted);
+        }
+        .stm-searchbox input { flex: 1; min-width: 0; border: none; outline: none; background: transparent; color: var(--text); font-size: 1rem; }
+        .stm-label { font-size: 0.8rem; font-weight: 800; color: var(--text-muted); margin: 12px 0 6px; letter-spacing: 0.02em; }
+        .stm-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+        .stm-chips button {
+            padding: 9px 12px; border-radius: 10px; border: 1px solid var(--border);
+            background: var(--bg); color: var(--text); font-size: 0.85rem; font-weight: 600; cursor: pointer;
+        }
+        .stm-chips button.active { background: #2563eb; border-color: #2563eb; color: #ffffff; }
+        .stm-dates { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+        .stm-dates input, .stm-select {
+            flex: 1; min-width: 0; width: 100%; padding: 10px 10px; border-radius: 10px;
+            border: 1px solid var(--border); background: var(--bg); color: var(--text); font-size: 1rem;
+        }
+        .stm-two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+        .stm-summary { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin: 14px 0 8px; }
+        .stm-summary div { background: var(--bg); border: 1px solid var(--border); border-radius: 12px; padding: 8px 10px; font-size: 0.75rem; color: var(--text-muted); }
+        .stm-summary b { display: block; font-size: 0.92rem; margin-top: 2px; overflow-wrap: anywhere; }
+        .stm-results { max-height: 32vh; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; padding-bottom: 4px; -webkit-overflow-scrolling: touch; }
+        .stm-row { display: flex; justify-content: space-between; gap: 10px; padding: 9px 10px; border-radius: 12px; background: var(--bg); border: 1px solid var(--border); }
+        .stm-row .t { font-weight: 700; font-size: 0.9rem; }
+        .stm-row .s { font-size: 0.76rem; color: var(--text-muted); overflow-wrap: anywhere; }
+        .stm-row .a { font-weight: 800; font-size: 0.9rem; white-space: nowrap; align-self: center; }
+        .stm-empty { text-align: center; color: var(--text-muted); padding: 18px 0; font-size: 0.9rem; }
+        .stm-actions { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
+        .stm-actions .submit-btn, .stm-actions .secondary-btn { margin: 0; width: 100%; }
     </style>
 </head>
 <body>
@@ -1775,6 +1819,11 @@
             <div class="sub-tabs">
                 <button class="sub-tab-btn active" data-budget-tab="expense" data-i18n="expenses">Expenses</button>
                 <button class="sub-tab-btn" data-budget-tab="income" data-i18n="income">Income</button>
+            </div>
+            <div class="stm-toolbar">
+                <button type="button" class="stm-search" id="openStatementBtn" aria-label="Search and filter records"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.5" y2="16.5"/></svg><span>Search records, filter &amp; statement</span></button>
+                <button type="button" class="stm-icon" id="statementFilterBtn" aria-label="Filter"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="3 4 21 4 14 12.5 14 19 10 21 10 12.5 3 4"/></svg></button>
+                <button type="button" class="stm-icon" id="statementQuickDownloadBtn" aria-label="Download 30 day statement"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><polyline points="7 11 12 16 17 11"/><path d="M4 20h16"/></svg></button>
             </div>
             <div class="record-list" id="budgetRecordsList"></div>
         </section>
@@ -2093,6 +2142,57 @@
                 <button class="close-modal" id="closeFontModal">&times;</button>
             </div>
             <div id="fontList"></div>
+        </div>
+    </div>
+
+    <div class="modal-overlay" id="statementModal">
+        <div class="modal-sheet">
+            <div class="modal-head">
+                <h3>Search &amp; Statement</h3>
+                <button class="close-modal" id="closeStatementModal">&times;</button>
+            </div>
+            <div class="stm-searchbox"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.5" y2="16.5"/></svg><input type="text" id="stmQuery" inputmode="search" autocomplete="off" placeholder="Account, category, note, amount, type…"></div>
+
+            <div class="stm-label">Date</div>
+            <div class="stm-chips" id="stmDays">
+                <button type="button" data-days="30">Last 30 Days</button>
+                <button type="button" data-days="60">Last 60 Days</button>
+                <button type="button" data-days="90">Last 90 Days</button>
+                <button type="button" data-days="180">Last 180 Days</button>
+                <button type="button" data-days="all">All time</button>
+            </div>
+            <div class="stm-dates">
+                <input type="date" id="stmFrom" aria-label="From date">
+                <span>&ndash;</span>
+                <input type="date" id="stmTo" aria-label="To date">
+            </div>
+
+            <div class="stm-label">Type</div>
+            <div class="stm-chips" id="stmTypes">
+                <button type="button" data-type="all">All</button>
+                <button type="button" data-type="income">Income</button>
+                <button type="button" data-type="expense">Expense</button>
+            </div>
+
+            <div class="stm-two">
+                <div>
+                    <div class="stm-label">Account</div>
+                    <select id="stmAccount" class="stm-select"></select>
+                </div>
+                <div>
+                    <div class="stm-label">Category</div>
+                    <select id="stmCategory" class="stm-select"></select>
+                </div>
+            </div>
+
+            <div class="stm-summary" id="stmSummary"></div>
+            <div class="stm-results" id="stmResults"></div>
+
+            <div class="stm-actions">
+                <button type="button" class="secondary-btn" id="stmReset">Reset</button>
+                <button type="button" class="submit-btn" id="stmCsv">Download statement (CSV)</button>
+                <button type="button" class="secondary-btn" id="stmPdf">PDF / Print</button>
+            </div>
         </div>
     </div>
 
@@ -4606,9 +4706,211 @@
             } catch (_) {}
         }
 
+        // ---- Search, filter and statement (download) ----
+        const STM_DEFAULT = { query: '', days: 30, from: '', to: '', type: 'all', account: '', category: '' };
+        let stm = Object.assign({}, STM_DEFAULT);
+
+        function stmIsoOffset(n) {
+            const d = new Date(todayIso() + 'T00:00:00');
+            d.setDate(d.getDate() - n);
+            return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+        }
+        function stmRange(st) {
+            if (st.days === 'all') return { from: '', to: '' };
+            if (typeof st.days === 'number') return { from: stmIsoOffset(st.days - 1), to: todayIso() };
+            return { from: st.from, to: st.to };
+        }
+        function stmMoney(n) { return Number(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+        function stmDateText(r) { return settings.ethCal ? (formatEthiopian(r.isoDate) || r.ethDate || r.isoDate) : r.isoDate; }
+
+        // Oldest first (statement order)
+        function stmFiltered(st) {
+            const range = stmRange(st);
+            const tokens = st.query.trim().toLowerCase().split(/\s+/).filter(Boolean);
+            return records.filter(r => {
+                if (range.from && r.isoDate < range.from) return false;
+                if (range.to && r.isoDate > range.to) return false;
+                if (st.type !== 'all' && r.type !== st.type) return false;
+                if (st.account && (r.account || 'Cash') !== st.account) return false;
+                if (st.category && r.category !== st.category) return false;
+                if (!tokens.length) return true;
+                const hay = [r.account || 'Cash', r.category, r.note || '', r.type, String(r.amount), stmMoney(r.amount), r.isoDate, r.ethDate || ''].join(' ').toLowerCase();
+                return tokens.every(t => hay.indexOf(t) !== -1);
+            }).sort((a, b) => a.isoDate === b.isoDate ? Number(a.id) - Number(b.id) : (a.isoDate < b.isoDate ? -1 : 1));
+        }
+        function stmTotals(list) {
+            let inc = 0, exp = 0;
+            list.forEach(r => { if (r.type === 'income') inc += Number(r.amount); else exp += Number(r.amount); });
+            return { inc: inc, exp: exp, net: inc - exp };
+        }
+        function stmFilterText(st) {
+            const parts = ['Type: ' + (st.type === 'all' ? 'All' : st.type), 'Account: ' + (st.account || 'All'), 'Category: ' + (st.category || 'All')];
+            if (st.query.trim()) parts.push('Search: "' + st.query.trim() + '"');
+            return parts.join('; ');
+        }
+        function stmPeriodText(st) {
+            const r = stmRange(st);
+            return (r.from || 'Beginning') + ' to ' + (r.to || todayIso());
+        }
+
+        function stmCsvCell(v) { return '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"'; }
+        function stmBuildCsv(st, list) {
+            const t = stmTotals(list);
+            const u = usersDb[currentUserEmail] || {};
+            const rows = [
+                ['Bookkeeping Ledger - Statement'],
+                ['Account holder', u.name || currentUserEmail],
+                ['Email', currentUserEmail],
+                ['Period', stmPeriodText(st)],
+                ['Filters', stmFilterText(st)],
+                ['Currency', settings.currency],
+                ['Generated', new Date().toLocaleString()],
+                [],
+                ['Date', 'Date (Ethiopian)', 'Type', 'Account', 'Category', 'Note', 'Amount', 'Balance']
+            ];
+            let bal = 0;
+            list.forEach(r => {
+                const signed = r.type === 'income' ? Number(r.amount) : -Number(r.amount);
+                bal += signed;
+                rows.push([r.isoDate, formatEthiopian(r.isoDate) || r.ethDate || '', r.type === 'income' ? 'Income' : 'Expense', r.account || 'Cash', r.category, r.note || '', signed.toFixed(2), bal.toFixed(2)]);
+            });
+            rows.push([], ['Total income', t.inc.toFixed(2)], ['Total expense', t.exp.toFixed(2)], ['Net balance', t.net.toFixed(2)], ['Records', list.length]);
+            return '\uFEFF' + rows.map(r => r.map(stmCsvCell).join(',')).join('\r\n');
+        }
+        function stmDownload(filename, text, mime) {
+            const blob = new Blob([text], { type: mime });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url; a.download = filename;
+            document.body.appendChild(a); a.click(); a.remove();
+            setTimeout(() => URL.revokeObjectURL(url), 4000);
+        }
+        function stmFileName(st, ext) {
+            const r = stmRange(st);
+            return 'statement-' + (r.from || 'all') + '_to_' + (r.to || todayIso()) + '.' + ext;
+        }
+        function stmDownloadCsv(st) {
+            const list = stmFiltered(st);
+            if (!list.length) { showToast('No records match. Nothing to download.'); return; }
+            stmDownload(stmFileName(st, 'csv'), stmBuildCsv(st, list), 'text/csv;charset=utf-8;');
+            showToast('Statement downloaded (' + list.length + ' records)');
+        }
+
+        function stmBuildHtml(st, list) {
+            const t = stmTotals(list);
+            const u = usersDb[currentUserEmail] || {};
+            let bal = 0;
+            const rowsHtml = list.map(r => {
+                const signed = r.type === 'income' ? Number(r.amount) : -Number(r.amount);
+                bal += signed;
+                return `<tr><td>${escapeHtml(stmDateText(r))}</td><td>${r.type === 'income' ? 'Income' : 'Expense'}</td><td>${escapeHtml(r.account || 'Cash')}</td><td>${escapeHtml(r.category)}</td><td>${escapeHtml(r.note || '')}</td><td class="n ${signed >= 0 ? 'g' : 'r'}">${signed >= 0 ? '+' : '-'}${stmMoney(Math.abs(signed))}</td><td class="n">${stmMoney(bal)}</td></tr>`;
+            }).join('');
+            return `<!doctype html><html><head><meta charset="utf-8"><title>Statement</title><style>
+                body{font-family:Arial,Helvetica,sans-serif;color:#111;margin:24px;font-size:12px}
+                h1{margin:0 0 4px;color:#183e8a;font-size:20px} .meta{color:#444;margin-bottom:12px;line-height:1.5}
+                table{width:100%;border-collapse:collapse;margin-top:8px} th,td{border:1px solid #cfd6e4;padding:6px 7px;text-align:left;vertical-align:top}
+                th{background:#183e8a;color:#fff} td.n{text-align:right;white-space:nowrap} .g{color:#15803d} .r{color:#dc2626}
+                .sum{margin-top:12px;font-size:13px} .sum b{display:inline-block;min-width:130px}
+                </style></head><body>
+                <h1>Bookkeeping Ledger - Statement</h1>
+                <div class="meta">Account holder: ${escapeHtml(u.name || currentUserEmail)} (${escapeHtml(currentUserEmail)})<br>
+                Period: ${escapeHtml(stmPeriodText(st))}<br>Filters: ${escapeHtml(stmFilterText(st))}<br>Currency: ${escapeHtml(settings.currency)} &middot; Generated: ${escapeHtml(new Date().toLocaleString())}</div>
+                <table><thead><tr><th>Date</th><th>Type</th><th>Account</th><th>Category</th><th>Note</th><th>Amount</th><th>Balance</th></tr></thead><tbody>${rowsHtml}</tbody></table>
+                <div class="sum"><div><b>Total income</b> ${stmMoney(t.inc)} ${escapeHtml(settings.currency)}</div><div><b>Total expense</b> ${stmMoney(t.exp)} ${escapeHtml(settings.currency)}</div><div><b>Net balance</b> ${stmMoney(t.net)} ${escapeHtml(settings.currency)}</div><div><b>Records</b> ${list.length}</div></div>
+                </body></html>`;
+        }
+        function stmPrint(st) {
+            const list = stmFiltered(st);
+            if (!list.length) { showToast('No records match. Nothing to print.'); return; }
+            const html = stmBuildHtml(st, list);
+            const frame = document.createElement('iframe');
+            frame.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;';
+            document.body.appendChild(frame);
+            frame.onload = () => {
+                try { frame.contentWindow.focus(); frame.contentWindow.print(); }
+                catch (_) { stmDownload(stmFileName(st, 'html'), html, 'text/html;charset=utf-8;'); showToast('Print not available. Statement saved as a file.'); }
+                setTimeout(() => frame.remove(), 60000);
+            };
+            frame.srcdoc = html;
+            showToast('Opening print dialog. Choose "Save as PDF". If nothing opens, use the CSV download.');
+        }
+
+        // ---- modal UI ----
+        function stmFillSelects() {
+            const accSel = document.getElementById('stmAccount');
+            accSel.innerHTML = '<option value="">All accounts</option>' + document.getElementById('recAccount').innerHTML;
+            accSel.value = stm.account;
+            const catSel = document.getElementById('stmCategory');
+            const cats = stm.type === 'income' ? INCOME_CATEGORIES : stm.type === 'expense' ? EXPENSE_CATEGORIES : Array.from(new Set(INCOME_CATEGORIES.concat(EXPENSE_CATEGORIES)));
+            if (stm.category && cats.indexOf(stm.category) === -1) stm.category = '';
+            catSel.innerHTML = '<option value="">All categories</option>' + cats.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('');
+            catSel.value = stm.category;
+        }
+        function renderStatementResults() {
+            const list = stmFiltered(stm);
+            const t = stmTotals(list);
+            const cur = settings.currency;
+            document.getElementById('stmSummary').innerHTML =
+                `<div>Income<b class="amount-pos">+${stmMoney(t.inc)}</b></div>` +
+                `<div>Expense<b class="amount-neg">-${stmMoney(t.exp)}</b></div>` +
+                `<div>Net (${escapeHtml(cur)})<b>${t.net < 0 ? '-' : ''}${stmMoney(Math.abs(t.net))}</b></div>`;
+            const box = document.getElementById('stmResults');
+            if (!list.length) { box.innerHTML = '<div class="stm-empty">No records match your search and filters.</div>'; return; }
+            const shown = list.slice().reverse().slice(0, 100);
+            box.innerHTML = shown.map(r => {
+                const inc = r.type === 'income';
+                const sub = [stmDateText(r), r.account || 'Cash', r.note].filter(Boolean).map(escapeHtml).join(' \u2022 ');
+                return `<div class="stm-row"><div><div class="t">${escapeHtml(r.category)}</div><div class="s">${sub}</div></div><div class="a ${inc ? 'amount-pos' : 'amount-neg'}">${inc ? '+' : '-'}${stmMoney(r.amount)}</div></div>`;
+            }).join('') + (list.length > shown.length ? `<div class="stm-empty">Showing latest ${shown.length} of ${list.length}. The download includes all ${list.length}.</div>` : '');
+        }
+        function renderStatement() {
+            document.querySelectorAll('#stmDays button').forEach(b => b.classList.toggle('active', String(stm.days) === b.dataset.days));
+            document.querySelectorAll('#stmTypes button').forEach(b => b.classList.toggle('active', stm.type === b.dataset.type));
+            const r = stmRange(stm);
+            document.getElementById('stmFrom').value = r.from || '';
+            document.getElementById('stmTo').value = r.to || '';
+            document.getElementById('stmQuery').value = stm.query;
+            stmFillSelects();
+            renderStatementResults();
+        }
+        function openStatement() {
+            renderStatement();
+            document.getElementById('statementModal').classList.add('open');
+        }
+        function closeStatement() { document.getElementById('statementModal').classList.remove('open'); }
+
+        document.getElementById('openStatementBtn').addEventListener('click', openStatement);
+        document.getElementById('statementFilterBtn').addEventListener('click', openStatement);
+        document.getElementById('statementQuickDownloadBtn').addEventListener('click', () => stmDownloadCsv(Object.assign({}, STM_DEFAULT)));
+        document.getElementById('closeStatementModal').addEventListener('click', closeStatement);
+        document.getElementById('statementModal').addEventListener('click', (e) => { if (e.target.id === 'statementModal') closeStatement(); });
+        document.getElementById('stmQuery').addEventListener('input', (e) => { stm.query = e.target.value; renderStatementResults(); });
+        document.getElementById('stmDays').addEventListener('click', (e) => {
+            const b = e.target.closest('button'); if (!b) return;
+            stm.days = b.dataset.days === 'all' ? 'all' : Number(b.dataset.days);
+            renderStatement();
+        });
+        document.getElementById('stmTypes').addEventListener('click', (e) => {
+            const b = e.target.closest('button'); if (!b) return;
+            stm.type = b.dataset.type;
+            renderStatement();
+        });
+        ['stmFrom', 'stmTo'].forEach(id => document.getElementById(id).addEventListener('change', () => {
+            stm.days = 'custom';
+            stm.from = document.getElementById('stmFrom').value;
+            stm.to = document.getElementById('stmTo').value;
+            document.querySelectorAll('#stmDays button').forEach(b => b.classList.remove('active'));
+            renderStatementResults();
+        }));
+        document.getElementById('stmAccount').addEventListener('change', (e) => { stm.account = e.target.value; renderStatementResults(); });
+        document.getElementById('stmCategory').addEventListener('change', (e) => { stm.category = e.target.value; renderStatementResults(); });
+        document.getElementById('stmReset').addEventListener('click', () => { stm = Object.assign({}, STM_DEFAULT); renderStatement(); });
+        document.getElementById('stmCsv').addEventListener('click', () => stmDownloadCsv(stm));
+        document.getElementById('stmPdf').addEventListener('click', () => stmPrint(stm));
+
         // ---- Check for updates: compares builds, shows what's new, then refreshes the whole app ----
         // Keep APP_BUILD equal to the version number in CACHE_NAME inside sw.js
-        const APP_BUILD = 'v76';
+        const APP_BUILD = 'v77';
         function buildNum(v) { return parseInt(String(v || '').replace(/\D/g, ''), 10) || 0; }
         (function () { const el = document.getElementById('appVersionLabel'); if (el) el.textContent = APP_BUILD; })();
 

@@ -41,3 +41,10 @@ To publish an update:
 2. Change APP_BUILD in index.html to the same number ('v76')
 3. Add an entry for v76 to changelog.json (list of short change notes)
 4. Upload all files.
+
+## Search, filter and statement (Budget tab)
+Search bar above the Budget list opens Search & Statement: search by account,
+category, note, amount or type; filter by date (30/60/90/180 days, all time or
+custom), type, account and category. Download the result as a CSV statement
+(opens in Excel/Sheets) or use PDF / Print. The download icon next to the search
+bar downloads the last 30 days of all records in one tap.

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'bookkeeping-ledger-v73';
+const CACHE_NAME = 'bookkeeping-ledger-v77';
 const ASSETS = [
   './',
   './index.html',
@@ -37,6 +37,8 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(req.url);
   if (url.hostname.endsWith('supabase.co') || url.hostname === 'api.emailjs.com') return;
   if (url.origin !== self.location.origin) return;
+  // Never cache these: always straight from the network so update checks see the real server
+  if (url.pathname.endsWith('.apk') || url.pathname.endsWith('/sw.js') || url.pathname.endsWith('/changelog.json')) return;
 
   // Pages: network-first so users always get the latest app, cached copy when offline.
   if (req.mode === 'navigate') {
