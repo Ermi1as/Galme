@@ -1,4 +1,4 @@
-# Bookkeeping Ledger (Galmee) – PWA
+# Bookkeeping Ledger
 
 ## Files
 - index.html – the full app
