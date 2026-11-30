@@ -4401,6 +4401,7 @@
 
         // ---- Tap Income / Expense on the balance card: open Add Record for that type (like the + button) ----
         function hideSmsReviewBanner() {
+            activeReceiptFingerprint = '';
             const b = document.getElementById('smsReviewBanner');
             const rawBox = document.getElementById('smsRawPreview');
             const linkBtn = document.getElementById('smsOpenLinkBtn');
@@ -5024,6 +5025,108 @@
             });
         }
 
+        // ---- Receipt & Record Duplicate Prevention ("its already saved") ----
+        let activeReceiptFingerprint = '';
+
+        function normalizeReceiptFingerprintText(raw) {
+            return String(raw || '')
+                .toLowerCase()
+                .replace(/\s+/g, ' ')
+                .trim();
+        }
+
+        function extractReceiptReferenceCode(raw) {
+            const txt = String(raw || '');
+            if (!txt) return '';
+            const patterns = [
+                /\b(?:ft|txn|txnid|trx|ref|reference|receipt(?:\s*no|\s*#)?|invoice(?:\s*no|\s*#)?)\s*[:#\-]?\s*([a-z0-9]{5,30})\b/gi,
+                /\b(ft[0-9a-z]{6,20})\b/gi
+            ];
+            for (const pat of patterns) {
+                let m;
+                while ((m = pat.exec(txt)) !== null) {
+                    const code = String(m[1] || '').toLowerCase();
+                    if (code && !/^(?:birr|etb|amount|total|date|paid|received|debit|credit|sms|qr|receipt)$/i.test(code)) {
+                        return code;
+                    }
+                }
+            }
+            if (/^https?:\/\//i.test(txt.trim())) {
+                try {
+                    const u = new URL(txt.trim());
+                    const qp = u.searchParams.get('id') || u.searchParams.get('trx') || u.searchParams.get('txnid') || u.searchParams.get('ref') || u.searchParams.get('reference') || u.searchParams.get('receipt');
+                    if (qp && qp.trim().length >= 4) return qp.trim().toLowerCase();
+                    const segs = u.pathname.split('/').filter(Boolean);
+                    const last = segs[segs.length - 1] || '';
+                    if (/^[a-z0-9_-]{5,32}$/i.test(last) && !/^(?:receipt|slip|verify|index|view)$/i.test(last)) {
+                        return last.toLowerCase();
+                    }
+                } catch (_) {}
+            }
+            return '';
+        }
+
+        function buildReceiptFingerprint(recLike, rawReceiptText = '') {
+            if (!recLike) return '';
+            const normRaw = normalizeReceiptFingerprintText(rawReceiptText);
+            const refCode = extractReceiptReferenceCode(rawReceiptText) || extractReceiptReferenceCode(recLike.note || '');
+            if (refCode) {
+                return 'ref:' + refCode;
+            }
+            if (normRaw && normRaw.length >= 12) {
+                return 'raw:' + normRaw.slice(0, 240);
+            }
+            const t = String(recLike.type || '').trim().toLowerCase();
+            const acc = String(recLike.account || '').trim().toLowerCase();
+            const cat = String(recLike.category || '').trim().toLowerCase();
+            const noteClean = String(recLike.note || '')
+                .toLowerCase()
+                .replace(/\b(?:ft|txn|txnid|trx|ref|reference|receipt|invoice)\s*[:#\-]?\s*[a-z0-9_-]+\b/gi, '')
+                .replace(/\s+/g, ' ')
+                .trim();
+            const amt = Number(recLike.amount || 0).toFixed(2);
+            const dt = String(recLike.isoDate || todayIso()).trim();
+            if (!amt || Number(amt) <= 0) return '';
+            return `sig:${t}|${acc}|${cat}|${noteClean}|${amt}|${dt}`;
+        }
+
+        function findExistingDuplicateRecord(candidateRec, rawReceiptText = '') {
+            if (!Array.isArray(records) || !records.length) return null;
+            const candFp = buildReceiptFingerprint(candidateRec, rawReceiptText);
+            const candRef = extractReceiptReferenceCode(rawReceiptText) || extractReceiptReferenceCode(candidateRec.note || '');
+            const candAmt = Number(candidateRec.amount || 0);
+            const candType = String(candidateRec.type || '').trim().toLowerCase();
+
+            for (const existing of records) {
+                if (!existing) continue;
+                if (existing.receiptFp && candFp && existing.receiptFp === candFp) {
+                    return existing;
+                }
+                const exRef = existing.receiptRef || extractReceiptReferenceCode((existing.receiptRaw || '') + ' ' + (existing.note || ''));
+                if (candRef && exRef && candRef === exRef) {
+                    return existing;
+                }
+                if (rawReceiptText && existing.receiptRaw) {
+                    const a = normalizeReceiptFingerprintText(rawReceiptText);
+                    const b = normalizeReceiptFingerprintText(existing.receiptRaw);
+                    if (a.length >= 12 && a === b) return existing;
+                }
+                const exFp = buildReceiptFingerprint(existing, existing.receiptRaw || '');
+                if (exFp && candFp && exFp === candFp) return existing;
+
+                const exAmt = Number(existing.amount || 0);
+                const exType = String(existing.type || '').trim().toLowerCase();
+                const exNote = String(existing.note || '').trim().toLowerCase();
+                const candNote = String(candidateRec.note || '').trim().toLowerCase();
+                const exDate = String(existing.isoDate || '').trim();
+                const candDate = String(candidateRec.isoDate || todayIso()).trim();
+                if (exType === candType && Math.abs(exAmt - candAmt) < 0.005 && exNote && candNote && exNote === candNote && exDate === candDate) {
+                    return existing;
+                }
+            }
+            return null;
+        }
+
         document.getElementById('recordForm').addEventListener('submit', (e) => {
             e.preventDefault();
             const type = document.getElementById('recType').value;
@@ -5034,6 +5137,24 @@
             const amount = parseFloat(document.getElementById('recAmount').value);
             if (!rawNote || isNaN(amount) || amount <= 0) return;
 
+            const rawBox = document.getElementById('smsRawPreview');
+            const rawReceiptText = activeReceiptFingerprint || (rawBox ? rawBox.textContent.trim() : '');
+            const isoDate = todayIso();
+            const candidate = { type, account, category, note, amount, isoDate };
+
+            if (findExistingDuplicateRecord(candidate, rawReceiptText)) {
+                e.target.reset();
+                activeReceiptFingerprint = '';
+                if (recTypeSelectEl) populateRecordCategories(recTypeSelectEl.value);
+                hideSmsReviewBanner();
+                document.getElementById('recordModal').classList.remove('open');
+                showToast('its already saved');
+                return;
+            }
+
+            const refCode = extractReceiptReferenceCode(rawReceiptText) || extractReceiptReferenceCode(note);
+            const fp = buildReceiptFingerprint(candidate, rawReceiptText);
+
             records.unshift({
                 id: Date.now(),
                 type,
@@ -5041,9 +5162,13 @@
                 category,
                 note,
                 amount,
-                ethDate: formatEthiopian(todayIso()),
-                isoDate: todayIso()
+                ethDate: formatEthiopian(isoDate),
+                isoDate,
+                receiptFp: fp || undefined,
+                receiptRef: refCode || undefined,
+                receiptRaw: rawReceiptText ? rawReceiptText.slice(0, 500) : undefined
             });
+            activeReceiptFingerprint = '';
             saveUserState();
             renderAll();
             e.target.reset();
@@ -5292,6 +5417,26 @@
             sub.textContent = parsed.amount
                 ? `${parsed.account} • ${parsed.amount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${settings.currency} — Check & tap Save Record`
                 : `${parsed.account} — Check amount & details below before saving`;
+            activeReceiptFingerprint = parsed.rawText || '';
+            const alreadySavedCandidate = {
+                type: parsed.type,
+                account: parsed.account || 'Other',
+                category: parsed.category || (parsed.type === 'expense' ? 'Others' : 'Other'),
+                note: parsed.note || '',
+                amount: Number(parsed.amount) || 0,
+                isoDate: todayIso()
+            };
+            if (parsed.rawText && findExistingDuplicateRecord(alreadySavedCandidate, parsed.rawText)) {
+                if (typeof stopQrScanner === 'function') stopQrScanner();
+                const qrModalEl = document.getElementById('qrScanModal');
+                if (qrModalEl) qrModalEl.classList.remove('open');
+                document.getElementById('smsScanModal').classList.remove('open');
+                document.getElementById('smsPasteModal').classList.remove('open');
+                document.getElementById('recordModal').classList.remove('open');
+                hideSmsReviewBanner();
+                showToast('its already saved');
+                return;
+            }
             rawBox.textContent = parsed.rawText || '';
             rawBox.style.display = 'none';
             rawBtn.textContent = srcTag === 'QR' ? 'View QR' : 'View SMS';
@@ -6293,10 +6438,20 @@
                     }
                 });
                 if (imported.length > 0) {
-                    records = imported;
+                    const seenCsv = new Set();
+                    const deduped = imported.filter(item => {
+                        const fp = buildReceiptFingerprint(item, item.note || '');
+                        const key = fp || `${item.type}|${item.category}|${item.note}|${item.amount}|${item.isoDate}`;
+                        if (seenCsv.has(key)) return false;
+                        seenCsv.add(key);
+                        item.receiptFp = fp || undefined;
+                        item.receiptRef = extractReceiptReferenceCode(item.note || '') || undefined;
+                        return true;
+                    });
+                    records = deduped;
                     saveUserState();
                     renderAll();
-                    showToast(`Restored ${imported.length} records`);
+                    showToast(`Restored ${deduped.length} records`);
                 }
             };
             reader.readAsText(file);
@@ -6556,11 +6711,12 @@
 
         function importExternalRecords(list) {
             const clean = [];
+            const seenBatch = new Set();
             list.forEach((r, i) => {
                 if (!r || typeof r !== 'object') return;
                 const amount = parseFloat(r.amount);
                 if (!(amount > 0)) return;
-                clean.push({
+                const recObj = {
                     id: Date.now() + i,
                     type: r.type === 'income' ? 'income' : 'expense',
                     account: r.account || 'Cash',
@@ -6569,7 +6725,14 @@
                     amount,
                     ethDate: formatEthiopian(/^\d{4}-\d{2}-\d{2}$/.test(r.isoDate || '') ? r.isoDate : todayIso()),
                     isoDate: /^\d{4}-\d{2}-\d{2}$/.test(r.isoDate || '') ? r.isoDate : todayIso()
-                });
+                };
+                const fp = buildReceiptFingerprint(recObj, recObj.note);
+                const batchKey = fp || `${recObj.type}|${recObj.category}|${recObj.note}|${recObj.amount}|${recObj.isoDate}`;
+                if (seenBatch.has(batchKey) || findExistingDuplicateRecord(recObj, recObj.note)) return;
+                seenBatch.add(batchKey);
+                recObj.receiptFp = fp || undefined;
+                recObj.receiptRef = extractReceiptReferenceCode(recObj.note) || undefined;
+                clean.push(recObj);
             });
             return clean;
         }
@@ -6956,7 +7119,7 @@
 
         // ---- Check for updates: silently refreshes caches & service worker, then shows Updated ----
         // Keep APP_BUILD equal to the version number in CACHE_NAME inside sw.js
-        const APP_BUILD = 'v93';
+        const APP_BUILD = 'v94';
         function buildNum(v) { return parseInt(String(v || '').replace(/\D/g, ''), 10) || 0; }
         (function () { const el = document.getElementById('appVersionLabel'); if (el) el.textContent = APP_BUILD; })();
 
