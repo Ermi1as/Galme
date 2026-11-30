@@ -1,0 +1,29 @@
+{
+  "v77": [
+    "Search bar and filter on the Budget tab: search by account, category, note, amount or type",
+    "Filter by date (last 30/60/90/180 days or custom), type, account and category",
+    "Download a statement (CSV or PDF/print) of the filtered records; one tap on the download icon gets the last 30 days"
+  ],
+  "v76": [
+    "Check for Updates now checks and refreshes the app straight away, with no confirmation box"
+  ],
+  "v75": [
+    "Check for Updates now refreshes the whole app and shows what changed",
+    "Update details appear after the app reloads"
+  ],
+  "v74": [
+    "Search bar in the Account list to find a bank or wallet quickly"
+  ],
+  "v73": [
+    "Tap Income or Expense on the balance card to add that type of record"
+  ],
+  "v72": [
+    "New Check for Updates and Share this App buttons in Settings"
+  ],
+  "v71": [
+    "Income and Expense figures on the balance card are tappable"
+  ],
+  "v70": [
+    "Dark blue confirmation box when deleting a record"
+  ]
+}
