@@ -5,6 +5,10 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>Bookkeeping Ledger — Multi-User Expense & Bookkeeping</title>
     <link rel="manifest" href="./manifest.json">
+    <link rel="dns-prefetch" href="https://cdn.jsdelivr.net">
+    <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+    <link rel="dns-prefetch" href="https://api.emailjs.com">
+    <link rel="preconnect" href="https://api.emailjs.com" crossorigin>
     <link rel="icon" type="image/png" href="./icon-192.png">
     <link rel="apple-touch-icon" href="./icon-192.png">
     <meta name="theme-color" content="#183e8a">
@@ -1126,19 +1130,36 @@
         .settings-group,
         .segmented-control,
         .sub-tabs {
-            background: var(--liquid-surface);
-            backdrop-filter: var(--liquid-blur);
-            -webkit-backdrop-filter: var(--liquid-blur);
-            border: 1px solid var(--liquid-border);
-            box-shadow: var(--liquid-highlight);
+            background: rgba(255, 255, 255, 0.92);
+            border: 1px solid rgba(255, 255, 255, 0.85);
+            box-shadow: 0 4px 14px rgba(15, 23, 42, 0.05);
+        }
+        body.night-mode .auth-card,
+        body.night-mode .record-card,
+        body.night-mode .kpi-card,
+        body.night-mode .chart-card,
+        body.night-mode .settings-group,
+        body.night-mode .segmented-control,
+        body.night-mode .sub-tabs {
+            background: rgba(30, 41, 59, 0.92);
+            border: 1px solid rgba(148, 163, 184, 0.18);
+            box-shadow: 0 4px 14px rgba(0, 0, 0, 0.28);
+        }
+        .record-card {
+            content-visibility: auto;
+            contain-intrinsic-size: auto 72px;
+        }
+        .app-header,
+        .bottom-nav,
+        .fab {
+            transform: translateZ(0);
+            will-change: transform;
         }
 
         .cat-icon-box,
         .settings-icon {
-            background: rgba(24, 62, 138, 0.1);
-            backdrop-filter: blur(8px);
-            -webkit-backdrop-filter: blur(8px);
-            border: 1px solid rgba(255, 255, 255, 0.45);
+            background: rgba(24, 62, 138, 0.10);
+            border: 1px solid rgba(255, 255, 255, 0.55);
         }
 
         body.night-mode .cat-icon-box,
@@ -1709,9 +1730,7 @@
         /* Records header: dark blue liquid */
         .app-header {
             background-color: #0b1f4d;
-            background-image: linear-gradient(120deg, #081a43, #12306f, #1d4fb3, #12306f, #081a43);
-            background-size: 300% 100%;
-            animation: liquidFlow 8s ease-in-out infinite;
+            background-image: linear-gradient(120deg, #081a43, #12306f 50%, #1d4fb3);
             overflow: hidden;
             border-bottom: 1px solid rgba(255, 255, 255, 0.18);
             box-shadow: inset 0 2px 5px rgba(255, 255, 255, 0.22), inset 0 -3px 8px rgba(2, 10, 35, 0.55), 0 4px 14px rgba(8, 26, 67, 0.35);
@@ -1733,9 +1752,7 @@
         .hero-card {
             position: relative;
             overflow: hidden;
-            background: linear-gradient(120deg, #0b1f4d, #1e3a8a, #2563eb, #1e3a8a, #0b1f4d);
-            background-size: 300% 100%;
-            animation: liquidFlow 9s ease-in-out infinite;
+            background: linear-gradient(135deg, #0b1f4d, #1e3a8a 55%, #2563eb);
             border: 1px solid rgba(255, 255, 255, 0.38);
             box-shadow:
                 inset 0 2px 8px rgba(255, 255, 255, 0.38),
@@ -1752,9 +1769,8 @@
         .hero-card::after {
             content: "";
             position: absolute; width: 190px; height: 190px; right: -50px; bottom: -80px;
-            background: radial-gradient(circle, rgba(125, 211, 252, 0.40), rgba(125, 211, 252, 0) 70%);
+            background: radial-gradient(circle, rgba(125, 211, 252, 0.36), rgba(125, 211, 252, 0) 70%);
             border-radius: 50%;
-            animation: liquidBlob 8s ease-in-out infinite;
             pointer-events: none;
         }
         .hero-card > * { position: relative; z-index: 1; }
@@ -3282,19 +3298,27 @@
             const mergedEvents = mergeRecordsById(events, remoteRow.events, deletedSet);
             const remoteRecordsJson = JSON.stringify(Array.isArray(remoteRow.records) ? remoteRow.records : []);
             const remoteEventsJson = JSON.stringify(Array.isArray(remoteRow.events) ? remoteRow.events : []);
-            const needsCloudUpdate = true;
+            const mergedRecordsJson = JSON.stringify(mergedRecords);
+            const mergedEventsJson = JSON.stringify(mergedEvents);
+            const hadPending = hasPendingCloudSync(normEmail);
 
             records = mergedRecords;
             events = mergedEvents;
             try {
-                localStorage.setItem(userRecordsKey(normEmail), JSON.stringify(records));
-                localStorage.setItem(userEventsKey(normEmail), JSON.stringify(events));
+                localStorage.setItem(userRecordsKey(normEmail), mergedRecordsJson);
+                localStorage.setItem(userEventsKey(normEmail), mergedEventsJson);
             } catch (_) {}
 
-            if (remoteRow.settings && typeof remoteRow.settings === 'object' && !hasPendingCloudSync(normEmail)) {
-                settings = Object.assign({}, settings, remoteRow.settings);
-                try { localStorage.setItem(userSettingsKey(normEmail), JSON.stringify(settings)); } catch (_) {}
+            let settingsChanged = false;
+            if (remoteRow.settings && typeof remoteRow.settings === 'object' && !hadPending) {
+                const nextSettings = Object.assign({}, settings, remoteRow.settings);
+                if (JSON.stringify(nextSettings) !== JSON.stringify(settings)) {
+                    settings = nextSettings;
+                    settingsChanged = true;
+                    try { localStorage.setItem(userSettingsKey(normEmail), JSON.stringify(settings)); } catch (_) {}
+                }
             }
+            const needsCloudUpdate = hadPending || settingsChanged || (mergedRecordsJson !== remoteRecordsJson) || (mergedEventsJson !== remoteEventsJson);
 
             if (needsCloudUpdate && pushMergedBack) {
                 await pushCloudUserRow(normEmail, usersDb[normEmail], records, events, settings);
@@ -3994,13 +4018,45 @@
             consumeLaunchIntent();
         }
 
+        let pendingPersistEmail = '';
+        let persistTimerId = null;
+        let cloudSyncTimerId = null;
+
+        function flushUserStateNow() {
+            if (persistTimerId) {
+                clearTimeout(persistTimerId);
+                persistTimerId = null;
+            }
+            const targetEmail = pendingPersistEmail || currentUserEmail;
+            if (!targetEmail) return;
+            pendingPersistEmail = '';
+            try {
+                localStorage.setItem(userRecordsKey(targetEmail), JSON.stringify(records));
+                localStorage.setItem(userEventsKey(targetEmail), JSON.stringify(events));
+                localStorage.setItem(userSettingsKey(targetEmail), JSON.stringify(settings));
+            } catch (_) {}
+        }
+
         function saveUserState() {
             if (!currentUserEmail) return;
-            localStorage.setItem(userRecordsKey(currentUserEmail), JSON.stringify(records));
-            localStorage.setItem(userEventsKey(currentUserEmail), JSON.stringify(events));
-            localStorage.setItem(userSettingsKey(currentUserEmail), JSON.stringify(settings));
-            syncCurrentUserToCloud(false);
+            pendingPersistEmail = currentUserEmail;
+            setPendingCloudSync(currentUserEmail, true);
+
+            if (!persistTimerId) {
+                persistTimerId = setTimeout(flushUserStateNow, 0);
+            }
+            if (cloudSyncTimerId) clearTimeout(cloudSyncTimerId);
+            cloudSyncTimerId = setTimeout(() => {
+                cloudSyncTimerId = null;
+                flushUserStateNow();
+                syncCurrentUserToCloud(false);
+            }, 600);
         }
+
+        window.addEventListener('pagehide', flushUserStateNow);
+        document.addEventListener('visibilitychange', () => {
+            if (document.visibilityState === 'hidden') flushUserStateNow();
+        });
 
         // Text size options (percentage of the 16px browser default)
         const FONT_SIZES = [
@@ -4226,9 +4282,14 @@
             return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
         }
 
+        const ethObjCache = new Map();
+        const ethStrCache = new Map();
+
         function isoToEthiopian(iso) {
-            const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso || '');
-            if (!m) return null;
+            if (!iso) return null;
+            if (ethObjCache.has(iso)) return ethObjCache.get(iso);
+            const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso);
+            if (!m) { ethObjCache.set(iso, null); return null; }
             const gy = +m[1], gm = +m[2], gd = +m[3];
             const a = Math.floor((14 - gm) / 12);
             const y = gy + 4800 - a;
@@ -4238,17 +4299,23 @@
             const cycle = Math.floor(days / 1461);
             const r = days - cycle * 1461;
             const n = (r % 365) + 365 * Math.floor(r / 1460);
-            return {
+            const res = {
                 year: 4 * cycle + Math.floor(r / 365) - Math.floor(r / 1460),
                 month: Math.floor(n / 30) + 1,
                 day: (n % 30) + 1
             };
+            ethObjCache.set(iso, res);
+            return res;
         }
 
         // e.g. "ኅዳር 18, 2019"
         function formatEthiopian(iso) {
+            if (!iso) return '';
+            if (ethStrCache.has(iso)) return ethStrCache.get(iso);
             const e = isoToEthiopian(iso);
-            return e ? `${ETH_MONTHS[e.month - 1]} ${e.day}, ${e.year}` : '';
+            const s = e ? `${ETH_MONTHS[e.month - 1]} ${e.day}, ${e.year}` : '';
+            ethStrCache.set(iso, s);
+            return s;
         }
 
         function formatMoney(val) {
@@ -4259,17 +4326,15 @@
             }) + ' ' + settings.currency;
         }
 
+        const CAT_ICONS = {
+            'Business Profit': `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>`,
+            'Food & Drinks': `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8h1a4 4 0 0 1 0 8h-1"/><path d="M2 8h16v9a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V8z"/><line x1="6" y1="1" x2="6" y2="4"/><line x1="10" y1="1" x2="10" y2="4"/><line x1="14" y1="1" x2="14" y2="4"/></svg>`,
+            'Transport': `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="14" rx="3"/><line x1="3" y1="11" x2="21" y2="11"/><circle cx="7.5" cy="15.5" r="1.5"/><circle cx="16.5" cy="15.5" r="1.5"/></svg>`,
+            '_default': `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/><circle cx="5" cy="12" r="1.5"/></svg>`
+        };
+
         function getCategoryIcon(cat) {
-            if (cat === 'Business Profit') {
-                return `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>`;
-            }
-            if (cat === 'Food & Drinks') {
-                return `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8h1a4 4 0 0 1 0 8h-1"/><path d="M2 8h16v9a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V8z"/><line x1="6" y1="1" x2="6" y2="4"/><line x1="10" y1="1" x2="10" y2="4"/><line x1="14" y1="1" x2="14" y2="4"/></svg>`;
-            }
-            if (cat === 'Transport') {
-                return `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="14" rx="3"/><line x1="3" y1="11" x2="21" y2="11"/><circle cx="7.5" cy="15.5" r="1.5"/><circle cx="16.5" cy="15.5" r="1.5"/></svg>`;
-            }
-            return `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/><circle cx="5" cy="12" r="1.5"/></svg>`;
+            return CAT_ICONS[cat] || CAT_ICONS._default;
         }
 
         function applyTranslations() {
@@ -4335,89 +4400,198 @@
             el.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openAddRecordFor(type); } });
         });
 
+        const dirtyTabs = { records: true, budget: true, report: true, events: true };
+        const RENDER_CHUNK_SIZE = 60;
+        let recentRenderedCount = 0;
+        let budgetRenderedCount = 0;
+        let budgetFilteredCache = [];
+        let listScrollObserver = null;
+
+        const TRASH_SVG = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>`;
+
+        function buildRecentCardHtml(rec) {
+            const isInc = rec.type === 'income';
+            return `<div class="record-card">
+                <div class="record-left">
+                    <div class="cat-icon-box">${getCategoryIcon(rec.category)}</div>
+                    <div class="record-info">
+                        <div class="record-title">${escapeHtml(rec.category)}</div>
+                        <div class="record-sub">${escapeHtml(rec.note)}</div>
+                    </div>
+                </div>
+                <div class="record-right">
+                    <span class="${isInc ? 'amount-pos' : 'amount-neg'}">${isInc ? '+ ' : '- '}${formatMoney(rec.amount)}</span>
+                    <button class="trash-btn" data-del-rec="${rec.id}" aria-label="Delete this record">${TRASH_SVG}</button>
+                </div>
+            </div>`;
+        }
+
+        function buildBudgetCardHtml(rec) {
+            const isInc = rec.type === 'income';
+            const dateDisplay = settings.ethCal ? (formatEthiopian(rec.isoDate) || rec.ethDate || rec.isoDate) : rec.isoDate;
+            return `<div class="record-card">
+                <div class="record-left">
+                    <div class="cat-icon-box">${getCategoryIcon(rec.category)}</div>
+                    <div class="record-info">
+                        <div class="record-title">${escapeHtml(rec.category)}</div>
+                        <div class="record-sub">${escapeHtml(dateDisplay)} • ${escapeHtml(rec.note)}</div>
+                    </div>
+                </div>
+                <div class="record-right">
+                    <span class="${isInc ? 'amount-pos' : 'amount-neg'}">${isInc ? '+ ' : '- '}${Number(rec.amount).toLocaleString('en-US')} ${settings.currency}</span>
+                    <button class="trash-btn" data-del-rec="${rec.id}" aria-label="Delete">${TRASH_SVG}</button>
+                </div>
+            </div>`;
+        }
+
+        function ensureListObserver() {
+            if (listScrollObserver || typeof IntersectionObserver === 'undefined') return listScrollObserver;
+            listScrollObserver = new IntersectionObserver((entries) => {
+                for (const entry of entries) {
+                    if (!entry.isIntersecting) continue;
+                    const kind = entry.target.dataset.sentinel;
+                    if (kind === 'records' && recentRenderedCount < records.length) {
+                        renderRecordsChunked(false);
+                    } else if (kind === 'budget' && budgetRenderedCount < budgetFilteredCache.length) {
+                        renderBudgetChunked(false);
+                    }
+                }
+            }, { rootMargin: '280px 0px' });
+            return listScrollObserver;
+        }
+
+        function renderRecordsChunked(reset = true) {
+            const recentList = document.getElementById('recentRecordsList');
+            if (!recentList) return;
+            if (records.length === 0) {
+                recentRenderedCount = 0;
+                recentList.innerHTML = `<div class="empty-center" style="min-height: 240px;"><p>No records yet. Tap <strong>+</strong> to add your first income or expense.</p></div>`;
+                return;
+            }
+            if (reset) {
+                recentRenderedCount = 0;
+                recentList.innerHTML = '';
+            } else {
+                const oldSentinel = recentList.querySelector('[data-sentinel="records"]');
+                if (oldSentinel) oldSentinel.remove();
+            }
+            const nextEnd = Math.min(records.length, recentRenderedCount + RENDER_CHUNK_SIZE);
+            let chunkHtml = '';
+            for (let i = recentRenderedCount; i < nextEnd; i++) {
+                chunkHtml += buildRecentCardHtml(records[i]);
+            }
+            recentRenderedCount = nextEnd;
+            if (recentRenderedCount < records.length) {
+                chunkHtml += `<div data-sentinel="records" style="text-align:center;padding:10px 0;"><button type="button" class="secondary-btn" data-more-rec="1" style="padding:8px 16px;font-size:0.82rem;">Show more (${records.length - recentRenderedCount} remaining)</button></div>`;
+            }
+            recentList.insertAdjacentHTML('beforeend', chunkHtml);
+            const sentinel = recentList.querySelector('[data-sentinel="records"]');
+            const obs = ensureListObserver();
+            if (sentinel && obs) obs.observe(sentinel);
+        }
+
+        function renderBudgetChunked(reset = true) {
+            const budgetList = document.getElementById('budgetRecordsList');
+            if (!budgetList) return;
+            if (reset) {
+                budgetFilteredCache = records.filter(r => r.type === budgetSubTab);
+                budgetRenderedCount = 0;
+                budgetList.innerHTML = '';
+            } else {
+                const oldSentinel = budgetList.querySelector('[data-sentinel="budget"]');
+                if (oldSentinel) oldSentinel.remove();
+            }
+            if (budgetFilteredCache.length === 0) {
+                budgetList.innerHTML = `<div class="empty-center" style="min-height: 240px;"><p>No ${budgetSubTab} records found.</p></div>`;
+                return;
+            }
+            const nextEnd = Math.min(budgetFilteredCache.length, budgetRenderedCount + RENDER_CHUNK_SIZE);
+            let chunkHtml = '';
+            for (let i = budgetRenderedCount; i < nextEnd; i++) {
+                chunkHtml += buildBudgetCardHtml(budgetFilteredCache[i]);
+            }
+            budgetRenderedCount = nextEnd;
+            if (budgetRenderedCount < budgetFilteredCache.length) {
+                chunkHtml += `<div data-sentinel="budget" style="text-align:center;padding:10px 0;"><button type="button" class="secondary-btn" data-more-budget="1" style="padding:8px 16px;font-size:0.82rem;">Show more (${budgetFilteredCache.length - budgetRenderedCount} remaining)</button></div>`;
+            }
+            budgetList.insertAdjacentHTML('beforeend', chunkHtml);
+            const sentinel = budgetList.querySelector('[data-sentinel="budget"]');
+            const obs = ensureListObserver();
+            if (sentinel && obs) obs.observe(sentinel);
+        }
+
+        // Single delegated listeners for fast delete & pagination across all record/event lists
+        document.getElementById('recentRecordsList').addEventListener('click', (e) => {
+            const delBtn = e.target.closest('[data-del-rec]');
+            if (delBtn) { deleteRecord(Number(delBtn.dataset.delRec)); return; }
+            if (e.target.closest('[data-more-rec]')) renderRecordsChunked(false);
+        });
+        document.getElementById('budgetRecordsList').addEventListener('click', (e) => {
+            const delBtn = e.target.closest('[data-del-rec]');
+            if (delBtn) { deleteRecord(Number(delBtn.dataset.delRec)); return; }
+            if (e.target.closest('[data-more-budget]')) renderBudgetChunked(false);
+        });
+
+        function updateHeroTotals() {
+            let totalIncome = 0;
+            let totalExpense = 0;
+            for (let i = 0; i < records.length; i++) {
+                const r = records[i];
+                if (r.type === 'income') totalIncome += r.amount;
+                else totalExpense += r.amount;
+            }
+            const netBalance = totalIncome - totalExpense;
+            const balText = formatMoney(netBalance);
+            const incText = formatMoney(totalIncome);
+            const expText = formatMoney(totalExpense);
+
+            document.getElementById('heroBalance').textContent = balText;
+            document.getElementById('heroIncome').textContent = incText;
+            document.getElementById('heroExpense').textContent = expText;
+            publishWidgetSnapshot(balText, incText, expText);
+        }
+
+        function renderActiveTabView() {
+            if (activeTab === 'records') {
+                dirtyTabs.records = false;
+                renderRecordsChunked(true);
+            } else if (activeTab === 'budget') {
+                dirtyTabs.budget = false;
+                renderBudgetChunked(true);
+            } else if (activeTab === 'report') {
+                dirtyTabs.report = false;
+                renderReports();
+            } else if (activeTab === 'events') {
+                dirtyTabs.events = false;
+                renderEvents();
+            }
+        }
+
         function switchTab(tab) {
+            const tabChanged = activeTab !== tab;
             activeTab = tab;
             try { localStorage.setItem(LAST_TAB_KEY, tab); } catch (_) {}
             if (currentUserEmail && history.replaceState) history.replaceState(null, '', '#' + tab);
-            document.querySelectorAll('.view-section').forEach(s => s.classList.remove('active'));
-            document.getElementById('view-' + tab).classList.add('active');
-            document.querySelectorAll('.nav-item').forEach(n => {
-                n.classList.toggle('active', n.dataset.tab === tab);
-            });
+            if (tabChanged) {
+                document.querySelectorAll('.view-section').forEach(s => s.classList.remove('active'));
+                document.getElementById('view-' + tab).classList.add('active');
+                document.querySelectorAll('.nav-item').forEach(n => {
+                    n.classList.toggle('active', n.dataset.tab === tab);
+                });
+            }
             updateHeader();
-            renderAll();
+            if (dirtyTabs[tab]) {
+                renderActiveTabView();
+            }
         }
 
         function renderAll() {
-            const totalIncome = records.filter(r => r.type === 'income').reduce((s, r) => s + r.amount, 0);
-            const totalExpense = records.filter(r => r.type === 'expense').reduce((s, r) => s + r.amount, 0);
-            const netBalance = totalIncome - totalExpense;
-
-            document.getElementById('heroBalance').textContent = formatMoney(netBalance);
-            document.getElementById('heroIncome').textContent = formatMoney(totalIncome);
-            document.getElementById('heroExpense').textContent = formatMoney(totalExpense);
-            publishWidgetSnapshot(formatMoney(netBalance), formatMoney(totalIncome), formatMoney(totalExpense));
-
-            const recentList = document.getElementById('recentRecordsList');
-            recentList.innerHTML = '';
-            if (records.length === 0) {
-                recentList.innerHTML = `<div class="empty-center" style="min-height: 240px;"><p>No records yet. Tap <strong>+</strong> to add your first income or expense.</p></div>`;
-            } else {
-                records.forEach(rec => {
-                    const isInc = rec.type === 'income';
-                    const card = document.createElement('div');
-                    card.className = 'record-card';
-                    card.innerHTML = `
-                        <div class="record-left">
-                            <div class="cat-icon-box">${getCategoryIcon(rec.category)}</div>
-                            <div class="record-info">
-                                <div class="record-title">${escapeHtml(rec.category)}</div>
-                                <div class="record-sub">${escapeHtml(rec.note)}</div>
-                            </div>
-                        </div>
-                        <div class="record-right">
-                            <span class="${isInc ? 'amount-pos' : 'amount-neg'}">${isInc ? '+ ' : '- '}${formatMoney(rec.amount)}</span>
-                            <button class="trash-btn" onclick="deleteRecord(${rec.id})" aria-label="Delete this record">
-                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
-                            </button>
-                        </div>
-                    `;
-                    recentList.appendChild(card);
-                });
-            }
-
-            const budgetList = document.getElementById('budgetRecordsList');
-            budgetList.innerHTML = '';
-            const filteredBudget = records.filter(r => r.type === budgetSubTab);
-            if (filteredBudget.length === 0) {
-                budgetList.innerHTML = `<div class="empty-center" style="min-height: 240px;"><p>No ${budgetSubTab} records found.</p></div>`;
-            } else {
-                filteredBudget.forEach(rec => {
-                    const isInc = rec.type === 'income';
-                    const dateDisplay = settings.ethCal ? (formatEthiopian(rec.isoDate) || rec.ethDate || rec.isoDate) : rec.isoDate;
-                    const card = document.createElement('div');
-                    card.className = 'record-card';
-                    card.innerHTML = `
-                        <div class="record-left">
-                            <div class="cat-icon-box">${getCategoryIcon(rec.category)}</div>
-                            <div class="record-info">
-                                <div class="record-title">${escapeHtml(rec.category)}</div>
-                                <div class="record-sub">${escapeHtml(dateDisplay)} • ${escapeHtml(rec.note)}</div>
-                            </div>
-                        </div>
-                        <div class="record-right">
-                            <span class="${isInc ? 'amount-pos' : 'amount-neg'}">${isInc ? '+ ' : '- '}${Number(rec.amount).toLocaleString('en-US')} ${settings.currency}</span>
-                            <button class="trash-btn" onclick="deleteRecord(${rec.id})" aria-label="Delete">
-                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
-                            </button>
-                        </div>
-                    `;
-                    budgetList.appendChild(card);
-                });
-            }
-
-            renderReports();
-            renderEvents();
+            dirtyTabs.records = true;
+            dirtyTabs.budget = true;
+            dirtyTabs.report = true;
+            dirtyTabs.events = true;
+            updateHeroTotals();
+            renderActiveTabView();
         }
 
         function renderReports() {
@@ -4622,7 +4796,25 @@
 
         document.getElementById('toggleBalanceVis').addEventListener('click', () => {
             hideBalances = !hideBalances;
-            renderAll();
+            updateHeroTotals();
+            if (activeTab === 'records') {
+                dirtyTabs.records = false;
+                renderRecordsChunked(true);
+            } else {
+                dirtyTabs.records = true;
+            }
+            if (activeTab === 'report') {
+                dirtyTabs.report = false;
+                renderReports();
+            } else {
+                dirtyTabs.report = true;
+            }
+            if (activeTab === 'events') {
+                dirtyTabs.events = false;
+                renderEvents();
+            } else {
+                dirtyTabs.events = true;
+            }
         });
 
         document.querySelectorAll('.sub-tab-btn').forEach(btn => {
@@ -6861,7 +7053,7 @@
 
         // ---- Check for updates: compares builds, shows what's new, then refreshes the whole app ----
         // Keep APP_BUILD equal to the version number in CACHE_NAME inside sw.js
-        const APP_BUILD = 'v85';
+        const APP_BUILD = 'v86';
         function buildNum(v) { return parseInt(String(v || '').replace(/\D/g, ''), 10) || 0; }
         (function () { const el = document.getElementById('appVersionLabel'); if (el) el.textContent = APP_BUILD; })();
 
