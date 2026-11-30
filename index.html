@@ -1221,6 +1221,249 @@
             right: auto;
             left: max(18px, calc(50vw - 222px));
         }
+
+        /* Center SMS Receipt Scanner & Paste Buttons on Records Screen */
+        .sms-fab-group {
+            position: fixed;
+            bottom: 82px;
+            left: 50%;
+            transform: translateX(-50%);
+            height: 54px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            z-index: 45;
+            max-width: calc(100vw - 154px);
+        }
+        .sms-fab-btn {
+            height: 46px;
+            padding: 0 11px;
+            border-radius: 23px;
+            background: linear-gradient(145deg, rgba(24, 62, 138, 0.94), rgba(37, 99, 235, 0.90));
+            backdrop-filter: var(--liquid-blur);
+            -webkit-backdrop-filter: var(--liquid-blur);
+            border: 1px solid rgba(255, 255, 255, 0.35);
+            box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.42), 0 8px 20px rgba(24, 62, 138, 0.32);
+            color: #ffffff;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 5px;
+            font-size: 0.72rem;
+            font-weight: 700;
+            letter-spacing: 0.01em;
+            white-space: nowrap;
+            cursor: pointer;
+            transition: transform 0.15s, box-shadow 0.15s;
+        }
+        .sms-fab-btn:active {
+            transform: scale(0.95);
+        }
+        .sms-fab-btn svg {
+            flex-shrink: 0;
+        }
+        @media (max-width: 375px) {
+            .sms-fab-btn {
+                padding: 0 9px;
+                font-size: 0.67rem;
+                gap: 4px;
+            }
+        }
+
+        /* SMS Scanner & Paste Modals */
+        .sms-capture-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            margin-bottom: 12px;
+        }
+        .sms-capture-card {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 7px;
+            padding: 15px 10px;
+            border-radius: 14px;
+            border: 1.5px dashed rgba(37, 99, 235, 0.45);
+            background: rgba(37, 99, 235, 0.07);
+            color: var(--text);
+            font-weight: 700;
+            font-size: 0.84rem;
+            cursor: pointer;
+            text-align: center;
+            transition: background 0.15s, border-color 0.15s, transform 0.12s;
+        }
+        .sms-capture-card:active {
+            transform: scale(0.97);
+            background: rgba(37, 99, 235, 0.14);
+        }
+        .sms-capture-card .sms-cap-icon {
+            width: 40px;
+            height: 40px;
+            border-radius: 12px;
+            background: linear-gradient(145deg, #183e8a, #2563eb);
+            color: #ffffff;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .sms-preview-box {
+            display: none;
+            margin-bottom: 12px;
+            border-radius: 12px;
+            overflow: hidden;
+            border: 1px solid var(--border);
+            background: var(--bg);
+            position: relative;
+        }
+        .sms-preview-box img {
+            width: 100%;
+            max-height: 170px;
+            object-fit: contain;
+            display: block;
+            background: #0f172a;
+        }
+        .sms-ocr-status {
+            display: none;
+            align-items: center;
+            gap: 10px;
+            padding: 10px 12px;
+            border-radius: 11px;
+            background: rgba(37, 99, 235, 0.10);
+            border: 1px solid rgba(37, 99, 235, 0.25);
+            color: var(--text);
+            font-size: 0.82rem;
+            font-weight: 600;
+            margin-bottom: 12px;
+        }
+        .sms-spinner {
+            width: 18px;
+            height: 18px;
+            border: 2.5px solid rgba(37, 99, 235, 0.25);
+            border-top-color: #2563eb;
+            border-radius: 50%;
+            animation: smsSpin 0.8s linear infinite;
+            flex-shrink: 0;
+        }
+        @keyframes smsSpin { to { transform: rotate(360deg); } }
+        .sms-textarea {
+            width: 100%;
+            min-height: 112px;
+            padding: 11px 12px;
+            border-radius: 12px;
+            border: 1px solid var(--border);
+            background: var(--bg);
+            color: var(--text);
+            font-size: 0.88rem;
+            line-height: 1.45;
+            resize: vertical;
+            font-family: inherit;
+        }
+        .sms-textarea:focus {
+            outline: none;
+            border-color: #2563eb;
+            box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15);
+        }
+        .sms-paste-bar {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 10px;
+        }
+        .sms-paste-clip-btn {
+            flex: 1;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 7px;
+            padding: 11px 12px;
+            border-radius: 11px;
+            border: 1px solid rgba(37, 99, 235, 0.35);
+            background: rgba(37, 99, 235, 0.10);
+            color: #1d4ed8;
+            font-weight: 700;
+            font-size: 0.85rem;
+            cursor: pointer;
+        }
+        body.night-mode .sms-paste-clip-btn {
+            color: #93c5fd;
+            background: rgba(59, 130, 246, 0.18);
+        }
+        .sms-clear-btn {
+            padding: 11px 13px;
+            border-radius: 11px;
+            border: 1px solid var(--border);
+            background: var(--bg);
+            color: var(--text-muted);
+            font-weight: 700;
+            font-size: 0.82rem;
+            cursor: pointer;
+        }
+
+        /* Pre-save SMS Review Banner inside #recordModal */
+        .sms-review-banner {
+            display: none;
+            margin-bottom: 13px;
+            padding: 11px 12px;
+            border-radius: 13px;
+            border: 1px solid rgba(37, 99, 235, 0.32);
+            background: rgba(37, 99, 235, 0.08);
+        }
+        .sms-review-banner.is-debit {
+            border-color: rgba(220, 38, 38, 0.35);
+            background: rgba(220, 38, 38, 0.08);
+        }
+        .sms-review-banner.is-credit {
+            border-color: rgba(22, 163, 74, 0.35);
+            background: rgba(22, 163, 74, 0.08);
+        }
+        .sms-review-top {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+        }
+        .sms-review-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 0.8rem;
+            font-weight: 800;
+        }
+        .sms-review-banner.is-debit .sms-review-badge { color: #dc2626; }
+        .sms-review-banner.is-credit .sms-review-badge { color: #16a34a; }
+        body.night-mode .sms-review-banner.is-debit .sms-review-badge { color: #f87171; }
+        body.night-mode .sms-review-banner.is-credit .sms-review-badge { color: #4ade80; }
+        .sms-review-sub {
+            font-size: 0.77rem;
+            color: var(--text-muted);
+            margin-top: 3px;
+        }
+        .sms-raw-toggle {
+            background: none;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 4px 8px;
+            font-size: 0.72rem;
+            font-weight: 700;
+            color: var(--text);
+            cursor: pointer;
+            white-space: nowrap;
+        }
+        .sms-raw-box {
+            display: none;
+            margin-top: 8px;
+            padding: 8px 10px;
+            border-radius: 9px;
+            background: var(--card-bg);
+            border: 1px solid var(--border);
+            font-size: 0.75rem;
+            color: var(--text-muted);
+            max-height: 90px;
+            overflow-y: auto;
+            white-space: pre-wrap;
+            word-break: break-word;
+        }
     
         /* PIN setup modal */
         .pin-seg { display: flex; gap: 8px; margin-bottom: 13px; }
@@ -1999,6 +2242,16 @@
         <button class="fab menu-fab" id="menuFab" aria-label="Menu">
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
         </button>
+        <div class="sms-fab-group" id="smsFabGroup" aria-label="Import from SMS receipt">
+            <button type="button" class="sms-fab-btn" id="scanSmsFab" aria-label="Take picture or scan SMS receipt">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+                <span>Scan SMS</span>
+            </button>
+            <button type="button" class="sms-fab-btn" id="pasteSmsFab" aria-label="Paste copied SMS receipt text">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                <span>Paste SMS</span>
+            </button>
+        </div>
 
         <!-- BOTTOM NAVIGATION BAR -->
         <nav class="bottom-nav">
@@ -2033,6 +2286,14 @@
             <div class="modal-head">
                 <h3>Add Record</h3>
                 <button class="close-modal" id="closeRecordModal">&times;</button>
+            </div>
+            <div class="sms-review-banner" id="smsReviewBanner" role="status" aria-live="polite">
+                <div class="sms-review-top">
+                    <span class="sms-review-badge" id="smsReviewBadge">SMS Receipt Detected</span>
+                    <button type="button" class="sms-raw-toggle" id="toggleSmsRawBtn">View SMS</button>
+                </div>
+                <div class="sms-review-sub" id="smsReviewSub">Please check the fields below before tapping Save Record.</div>
+                <div class="sms-raw-box" id="smsRawPreview"></div>
             </div>
             <form id="recordForm">
                 <div class="form-field">
@@ -2132,6 +2393,73 @@
                 </div>
                 <button type="submit" class="submit-btn">Save Record</button>
             </form>
+        </div>
+    </div>
+
+    <!-- MODAL: SCAN / PHOTO SMS RECEIPT -->
+    <div class="modal-overlay" id="smsScanModal">
+        <div class="modal-sheet">
+            <div class="modal-head">
+                <h3>Scan SMS Receipt</h3>
+                <button class="close-modal" id="closeSmsScanModal">&times;</button>
+            </div>
+            <p style="font-size:0.82rem;color:var(--text-muted);margin-bottom:11px;">
+                Take a photo of an SMS receipt or pick a screenshot from your phone. We will read and analyze it for you to review before saving.
+            </p>
+            <input type="file" id="smsCameraInput" accept="image/*" capture="environment" style="display:none;">
+            <input type="file" id="smsGalleryInput" accept="image/*" style="display:none;">
+            <div class="sms-capture-grid">
+                <button type="button" class="sms-capture-card" id="takeSmsPhotoBtn">
+                    <span class="sms-cap-icon">
+                        <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+                    </span>
+                    <span>Take Photo</span>
+                </button>
+                <button type="button" class="sms-capture-card" id="pickSmsGalleryBtn">
+                    <span class="sms-cap-icon">
+                        <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+                    </span>
+                    <span>Choose Screenshot</span>
+                </button>
+            </div>
+            <div class="sms-preview-box" id="smsImagePreviewBox">
+                <img id="smsImagePreview" alt="SMS receipt preview">
+            </div>
+            <div class="sms-ocr-status" id="smsOcrStatus">
+                <div class="sms-spinner"></div>
+                <span id="smsOcrStatusText">Reading receipt text...</span>
+            </div>
+            <div class="form-field" id="smsScanTextWrap" style="display:none;">
+                <label>Extracted Receipt Text (editable)</label>
+                <textarea class="sms-textarea" id="smsScanExtractedText" rows="4" placeholder="Recognized text will appear here..."></textarea>
+            </div>
+            <button type="button" class="submit-btn" id="analyzeScannedSmsBtn" style="display:none;">Analyze &amp; Review Record</button>
+            <button type="button" class="secondary-btn" id="switchToPasteSmsBtn" style="width:100%;margin-top:8px;">Or Paste Copied SMS Text</button>
+        </div>
+    </div>
+
+    <!-- MODAL: PASTE SMS RECEIPT TEXT -->
+    <div class="modal-overlay" id="smsPasteModal">
+        <div class="modal-sheet">
+            <div class="modal-head">
+                <h3>Paste SMS Receipt</h3>
+                <button class="close-modal" id="closeSmsPasteModal">&times;</button>
+            </div>
+            <p style="font-size:0.82rem;color:var(--text-muted);margin-bottom:10px;">
+                Copy your bank or mobile money SMS receipt, paste it below, and check the detected details before saving.
+            </p>
+            <div class="sms-paste-bar">
+                <button type="button" class="sms-paste-clip-btn" id="directPasteSmsBtn">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1" ry="1"/></svg>
+                    <span>Paste from Clipboard</span>
+                </button>
+                <button type="button" class="sms-clear-btn" id="clearPasteSmsBtn">Clear</button>
+            </div>
+            <div class="form-field">
+                <label>SMS Receipt Message</label>
+                <textarea class="sms-textarea" id="smsPasteTextarea" rows="5" placeholder="Paste SMS text here (e.g., CBE, telebirr, Abyssinia, Awash Bank, M-PESA...)"></textarea>
+            </div>
+            <button type="button" class="submit-btn" id="analyzePastedSmsBtn">Analyze &amp; Review Record</button>
         </div>
     </div>
 
@@ -3589,13 +3917,23 @@
             document.getElementById('resetRecordsBtn').style.display = (activeTab === 'records') ? 'flex' : 'none';
             leftBtn.style.display = (activeTab === 'records') ? 'none' : 'flex';
             document.getElementById('menuFab').style.display = (activeTab === 'records') ? 'flex' : 'none';
+            const smsFabGroupEl = document.getElementById('smsFabGroup');
+            if (smsFabGroupEl) smsFabGroupEl.style.display = (activeTab === 'records') ? 'flex' : 'none';
 
             const fab = document.getElementById('mainFab');
             fab.style.display = (activeTab === 'records' || activeTab === 'budget' || activeTab === 'events') ? 'flex' : 'none';
         }
 
         // ---- Tap Income / Expense on the balance card: open Add Record for that type (like the + button) ----
+        function hideSmsReviewBanner() {
+            const b = document.getElementById('smsReviewBanner');
+            const rawBox = document.getElementById('smsRawPreview');
+            if (b) { b.style.display = 'none'; b.classList.remove('is-debit', 'is-credit'); }
+            if (rawBox) { rawBox.style.display = 'none'; rawBox.textContent = ''; }
+        }
+
         function openAddRecordFor(type) {
+            hideSmsReviewBanner();
             document.getElementById('recType').value = type;
             populateRecordCategories(type);
             document.getElementById('recordModal').classList.add('open');
@@ -3916,14 +4254,17 @@
             if (activeTab === 'events') {
                 document.getElementById('eventModal').classList.add('open');
             } else {
+                hideSmsReviewBanner();
                 if (activeTab === 'budget') {
                     document.getElementById('recType').value = budgetSubTab;
+                    populateRecordCategories(budgetSubTab);
                 }
                 document.getElementById('recordModal').classList.add('open');
             }
         });
 
         document.getElementById('closeRecordModal').addEventListener('click', () => {
+            hideSmsReviewBanner();
             document.getElementById('recordModal').classList.remove('open');
         });
 
@@ -4191,9 +4532,509 @@
             renderAll();
             e.target.reset();
             if (recTypeSelectEl) populateRecordCategories(recTypeSelectEl.value);
+            hideSmsReviewBanner();
             document.getElementById('recordModal').classList.remove('open');
             showToast('Record saved');
         });
+
+        // ==========================================
+        // SMS RECEIPT ANALYZER (PHOTO OCR + DIRECT PASTE)
+        // ==========================================
+        document.getElementById('toggleSmsRawBtn').addEventListener('click', () => {
+            const box = document.getElementById('smsRawPreview');
+            const btn = document.getElementById('toggleSmsRawBtn');
+            const showing = box.style.display === 'block';
+            box.style.display = showing ? 'none' : 'block';
+            btn.textContent = showing ? 'View SMS' : 'Hide SMS';
+        });
+
+        function normalizeSmsText(raw) {
+            return String(raw || '')
+                .replace(/\r\n?/g, '\n')
+                .replace(/[\u200B-\u200D\uFEFF]/g, '')
+                .replace(/\bE[TI1][B8]\b/gi, 'ETB')
+                .replace(/(\d),\s+(\d{3})/g, '$1,$2')
+                .trim();
+        }
+
+        function detectSmsAccount(text) {
+            const lower = text.toLowerCase();
+            const rules = [
+                { account: 'telebirr', strong: [/telebirr\s+balance/i, /using\s+telebirr/i, /^dear\s+[^,\n]+,\s*you\s+have\s+(?:received|paid|transferred)\s+etb/i, /\btelebirr\b/i], weak: [/\b127\b/] },
+                { account: 'CBE Birr', strong: [/cbe\s*birr/i, /cbebirr/i], weak: [] },
+                { account: 'M-PESA', strong: [/m-?pesa/i, /safaricom\s+m-?pesa/i], weak: [] },
+                { account: 'Awash Birr', strong: [/awash\s*birr/i], weak: [] },
+                { account: 'CBE', strong: [/commercial\s+bank\s+of\s+ethiopia/i, /banking\s+with\s+cbe/i, /\bcbe\b/i, /1000\*{2,}\d+/], weak: [] },
+                { account: 'Abyssinia', strong: [/bank\s+of\s+abyssinia/i, /\babyssinia\b/i, /\bboa\b/i], weak: [] },
+                { account: 'Awash Bank', strong: [/awash\s+bank/i, /awash\s+international/i, /\bawash\b/i], weak: [] },
+                { account: 'Dashen Bank', strong: [/dashen\s+bank/i, /\bdashen\b/i], weak: [] },
+                { account: 'Coop Bank', strong: [/cooperative\s+bank\s+of\s+oromia/i, /coop\s*bank/i, /\bcoop\b/i], weak: [] },
+                { account: 'Oromia Bank', strong: [/oromia\s+bank/i, /oromia\s+international/i], weak: [] },
+                { account: 'Wegagen Bank', strong: [/wegagen/i], weak: [] },
+                { account: 'Nib Bank', strong: [/nib\s+(?:international\s+)?bank/i, /\bnib\b/i], weak: [] },
+                { account: 'Zemen Bank', strong: [/zemen\s+bank/i, /\bzemen\b/i], weak: [] },
+                { account: 'Hibret Bank (United)', strong: [/hibret\s+bank/i, /united\s+bank/i, /\bhibret\b/i], weak: [] },
+                { account: 'Abay Bank', strong: [/abay\s+bank/i, /\babay\b/i], weak: [] },
+                { account: 'Berhan Bank', strong: [/berhan\s+bank/i, /\bberhan\b/i], weak: [] },
+                { account: 'Buna Bank', strong: [/bun+a\s+bank/i], weak: [] },
+                { account: 'Enat Bank', strong: [/enat\s+bank/i], weak: [] },
+                { account: 'Amhara Bank', strong: [/amhara\s+bank/i], weak: [] },
+                { account: 'Siinqee Bank', strong: [/siinqee/i, /sinqe/i], weak: [] },
+                { account: 'Tsedey Bank', strong: [/tsedey/i], weak: [] },
+                { account: 'ZamZam Bank', strong: [/zamzam/i], weak: [] },
+                { account: 'Hijra Bank', strong: [/hijra/i], weak: [] },
+                { account: 'Lion Bank', strong: [/lion\s+(?:international\s+)?bank/i, /anbesa\s+bank/i], weak: [] },
+                { account: 'Addis Bank', strong: [/addis\s+(?:international\s+)?bank/i], weak: [] },
+                { account: 'Ahadu Bank', strong: [/ahadu\s+bank/i], weak: [] },
+                { account: 'Debub Global Bank', strong: [/debub\s+global/i], weak: [] },
+                { account: 'Global Bank', strong: [/global\s+bank/i], weak: [] },
+                { account: 'Goh Betoch Bank', strong: [/goh\s+betoch/i], weak: [] },
+                { account: 'Gaada Bank', strong: [/gaada\s+bank/i, /gada\s+bank/i], weak: [] },
+                { account: 'Rammis Bank', strong: [/rammis\s+bank/i], weak: [] },
+                { account: 'Shabelle Bank', strong: [/shabelle\s+bank/i], weak: [] },
+                { account: 'Sidama Bank', strong: [/sidama\s+bank/i], weak: [] },
+                { account: 'Tsehay Bank', strong: [/tsehay\s+bank/i], weak: [] },
+                { account: 'Amole', strong: [/\bamole\b/i], weak: [] },
+                { account: 'HelloCash', strong: [/hellocash/i, /hello\s*cash/i], weak: [] },
+                { account: 'Kacha', strong: [/\bkacha\b/i], weak: [] },
+                { account: 'YaYa Wallet', strong: [/yaya\s*wallet/i, /\byaya\b/i], weak: [] }
+            ];
+
+            let bestAccount = 'Other';
+            let bestScore = 0;
+
+            for (const rule of rules) {
+                let score = 0;
+                for (const rx of rule.strong) {
+                    const m = rx.exec(text);
+                    if (m) {
+                        score += 10;
+                        if (m.index < 85 || m.index > text.length - 75) score += 6;
+                        const before = text.slice(Math.max(0, m.index - 12), m.index).toLowerCase();
+                        if (/\b(?:to|into|via)\s*$/.test(before)) score -= 8;
+                    }
+                }
+                for (const rx of rule.weak) {
+                    if (rx.test(lower)) score += 3;
+                }
+                if (score > bestScore) {
+                    bestScore = score;
+                    bestAccount = rule.account;
+                }
+            }
+            return bestAccount;
+        }
+
+        function detectSmsType(text) {
+            const debitStrong = /\b(?:has\s+been\s+debited|was\s+debited|is\s+debited|debited\s+with|debit\s+alert|you\s+have\s+paid|you\s+have\s+transferred|you\s+have\s+sent|withdrawn|withdrawal|cash\s*out|deducted|purchase\s+of|paid\s+(?:etb|birr))\b/i;
+            const creditStrong = /\b(?:has\s+been\s+credited|was\s+credited|is\s+credited|credited\s+with|credit\s+alert|you\s+have\s+received|received\s+(?:etb|birr)|money\s+received|payment\s+received|deposited|deposit\s+of|cash\s*in|refunded|cashback)\b/i;
+
+            const dMatch = debitStrong.exec(text);
+            const cMatch = creditStrong.exec(text);
+
+            if (dMatch && !cMatch) return { type: 'expense', label: 'Debit' };
+            if (cMatch && !dMatch) return { type: 'income', label: 'Credit' };
+            if (dMatch && cMatch) {
+                return dMatch.index <= cMatch.index
+                    ? { type: 'expense', label: 'Debit' }
+                    : { type: 'income', label: 'Credit' };
+            }
+
+            if (/\b(?:debited|debit|dr\.?|sent|paid|expense|bill|airtime|charge)\b/i.test(text)) {
+                return { type: 'expense', label: 'Debit' };
+            }
+            if (/\b(?:credited|credit|cr\.?|received|income|deposit|salary)\b/i.test(text)) {
+                return { type: 'income', label: 'Credit' };
+            }
+            return { type: 'expense', label: 'Debit' };
+        }
+
+        function extractSmsAmount(text) {
+            const withoutBalance = text.replace(
+                /(?:your\s+)?(?:current|available|new|remaining|ledger|total|closing|telebirr|m-?pesa|account)?\s*bal(?:ance)?\s*(?:is|of|:|=)?\s*(?:etb|birr|usd)?\s*[0-9,]+(?:\.\d{1,2})?/gi,
+                ' '
+            );
+
+            const actionPatterns = [
+                /(?:debited|credited|received|paid|transferred|sent|withdrawn|deposited|amount)\s*(?:with|of|for|:|=)?\s*(?:etb|birr|usd)?\s*([0-9][0-9,]*(?:\.\d{1,2})?)/i,
+                /(?:etb|birr)\s*([0-9][0-9,]*(?:\.\d{1,2})?)\s*(?:has\s+been|was|is)\s*(?:debited|credited|transferred|paid|received)/i,
+                /(?:etb|birr)\s*([0-9][0-9,]*(?:\.\d{1,2})?)/i,
+                /([0-9][0-9,]*\.\d{2})\s*(?:etb|birr)/i
+            ];
+
+            for (const rx of actionPatterns) {
+                const m = rx.exec(withoutBalance);
+                if (m && m[1]) {
+                    const num = parseFloat(m[1].replace(/,/g, ''));
+                    if (!isNaN(num) && num > 0) return num;
+                }
+            }
+
+            const fallback = /\b([0-9]{1,3}(?:,[0-9]{3})+(?:\.\d{1,2})?|[0-9]+\.\d{2})\b/.exec(withoutBalance);
+            if (fallback) {
+                const num = parseFloat(fallback[1].replace(/,/g, ''));
+                if (!isNaN(num) && num > 0) return num;
+            }
+            return null;
+        }
+
+        function detectSmsCategory(text, type) {
+            const lower = text.toLowerCase();
+            if (type === 'income') {
+                if (/\b(?:salary|payroll|wage|stipend)\b/.test(lower)) return 'Salary';
+                if (/\b(?:business|sales|shop|merchant|pos|invoice|client|customer)\b/.test(lower)) return 'Business Profit';
+                if (/\b(?:rent|rental|tenant)\b/.test(lower)) return 'Rental Income';
+                if (/\b(?:loan|borrow)\b/.test(lower)) return 'Loan';
+                if (/\b(?:gift|family|support)\b/.test(lower)) return 'Gift / Family Support';
+                if (/\b(?:freelance|commission|bonus)\b/.test(lower)) return 'Freelance / Side Job';
+                if (/\b(?:investment|dividend|profit|interest)\b/.test(lower)) return 'Investment';
+                return 'Other';
+            } else {
+                if (/\b(?:airtime|top\s*-?up|package|data\s*bundle|voice\s*bundle|ethio\s*telecom)\b/.test(lower)) return 'Mobile Airtime';
+                if (/\b(?:electric|electricity|eeu|power\s*bill)\b/.test(lower)) return 'Electric Bill';
+                if (/\b(?:water\s*bill|aawsa|water\s*supply)\b/.test(lower)) return 'Water Bill';
+                if (/\b(?:internet|wifi|broadband|fiber)\b/.test(lower)) return 'Internet Bill';
+                if (/\b(?:dstv|canal\+|tv\s*subscription)\b/.test(lower)) return 'DSTV';
+                if (/\b(?:ride|feres|yango|taxi|bajaj)\b/.test(lower)) return 'Ride Hailing';
+                if (/\b(?:transport|bus|train|railway|fuel|petrol|gasoline|diesel)\b/.test(lower)) return 'Transport';
+                if (/\b(?:school|tuition|university|college|student)\b/.test(lower)) return 'School Fee';
+                if (/\b(?:medical|hospital|clinic|pharmacy|doctor|health)\b/.test(lower)) return 'Medical';
+                if (/\b(?:house\s*rent|rent)\b/.test(lower)) return 'House Rent';
+                if (/\b(?:asbeza|supermarket|grocery|groceries|bakery|market)\b/.test(lower)) return 'Asbeza';
+                if (/\b(?:food|restaurant|cafe|coffee|lunch|dinner|hotel)\b/.test(lower)) return 'Food & Drinks';
+                if (/\b(?:loan\s*repayment|repay|loan)\b/.test(lower)) return 'Loan Repayment';
+                if (/\b(?:idir|equb)\b/.test(lower)) return 'Idir/Equb';
+                if (/\b(?:church|mosque|tithe|zakat|offering|charity)\b/.test(lower)) return 'Church/Mosque Giving';
+                if (/\b(?:saving|savings)\b/.test(lower)) return 'Savings';
+                return 'Others';
+            }
+        }
+
+        function extractSmsNote(text, account, typeLabel) {
+            const parts = [];
+            const partyMatch = /(?:from|to|paid\s+to|for|merchant)\s+([A-Za-z][A-Za-z0-9 .&'-]{2,36}?)(?=\s*(?:\(|\bon\b|\bat\b|\bwith\b|\byour\b|\bref\b|\btxn\b|\btransaction\b|[.,;\n]|$))/i.exec(text);
+            if (partyMatch && partyMatch[1]) {
+                const cleanedParty = partyMatch[1].trim().replace(/\s+/g, ' ');
+                if (!/^(?:etb|birr|your|the|account|balance)$/i.test(cleanedParty)) {
+                    const prep = /\bfrom\b/i.test(partyMatch[0].slice(0, 6)) ? 'From ' : 'To ';
+                    parts.push(prep + cleanedParty);
+                }
+            }
+
+            const refMatch = /(?:ref(?:erence)?(?:\s*no\.?)?|txn(?:\s*id)?|transaction\s*(?:id|number|no\.?)?)\s*(?:is|:|#|-)?\s*([A-Z0-9]{5,24})/i.exec(text)
+                || /^([A-Z0-9]{8,14})\s+Confirmed\b/i.exec(text);
+            if (refMatch && refMatch[1]) {
+                parts.push('Ref: ' + refMatch[1].toUpperCase());
+            }
+
+            if (parts.length === 0) {
+                parts.push(`${typeLabel} via SMS`);
+            }
+
+            return parts.join(' • ').slice(0, 110);
+        }
+
+        function analyzeSmsReceipt(rawText) {
+            const text = normalizeSmsText(rawText);
+            const account = detectSmsAccount(text);
+            const { type, label } = detectSmsType(text);
+            const amount = extractSmsAmount(text);
+            const category = detectSmsCategory(text, type);
+            const note = extractSmsNote(text, account, label);
+            return { type, label, account, category, note, amount, rawText: text };
+        }
+
+        function applyAnalyzedSmsToRecordForm(parsed) {
+            const recTypeEl = document.getElementById('recType');
+            const recAccountEl = document.getElementById('recAccount');
+            const recCategoryEl = document.getElementById('recCategory');
+            const recNoteEl = document.getElementById('recNote');
+            const recAmountEl = document.getElementById('recAmount');
+
+            recTypeEl.value = parsed.type;
+            populateRecordCategories(parsed.type);
+
+            if (recAccountEl) recAccountEl.value = parsed.account || 'Other';
+            if (recCategoryEl) recCategoryEl.value = parsed.category || (parsed.type === 'expense' ? 'Others' : 'Other');
+            if (recNoteEl) recNoteEl.value = parsed.note || '';
+            if (recAmountEl) recAmountEl.value = (parsed.amount && parsed.amount > 0) ? parsed.amount.toFixed(2) : '';
+
+            const banner = document.getElementById('smsReviewBanner');
+            const badge = document.getElementById('smsReviewBadge');
+            const sub = document.getElementById('smsReviewSub');
+            const rawBox = document.getElementById('smsRawPreview');
+            const rawBtn = document.getElementById('toggleSmsRawBtn');
+
+            banner.classList.remove('is-debit', 'is-credit');
+            banner.classList.add(parsed.type === 'expense' ? 'is-debit' : 'is-credit');
+            badge.textContent = parsed.type === 'expense'
+                ? 'Detected: Debit → Expense (-)'
+                : 'Detected: Credit → Income (+)';
+            sub.textContent = parsed.amount
+                ? `${parsed.account} • ${parsed.amount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${settings.currency} — Check & tap Save Record`
+                : `${parsed.account} — Verify amount and details below before saving`;
+            rawBox.textContent = parsed.rawText || '';
+            rawBox.style.display = 'none';
+            rawBtn.textContent = 'View SMS';
+            banner.style.display = 'block';
+
+            document.getElementById('smsScanModal').classList.remove('open');
+            document.getElementById('smsPasteModal').classList.remove('open');
+            document.getElementById('recordModal').classList.add('open');
+
+            if (!parsed.amount) {
+                showToast('Check amount & details before saving');
+                setTimeout(() => recAmountEl && recAmountEl.focus(), 120);
+            } else {
+                showToast('SMS analyzed — verify and tap Save Record');
+            }
+        }
+
+        // ---- Paste SMS Modal Wiring ----
+        document.getElementById('pasteSmsFab').addEventListener('click', () => {
+            document.getElementById('smsPasteModal').classList.add('open');
+            setTimeout(() => {
+                const ta = document.getElementById('smsPasteTextarea');
+                if (ta) ta.focus();
+            }, 80);
+        });
+
+        document.getElementById('closeSmsPasteModal').addEventListener('click', () => {
+            document.getElementById('smsPasteModal').classList.remove('open');
+        });
+
+        document.getElementById('clearPasteSmsBtn').addEventListener('click', () => {
+            const ta = document.getElementById('smsPasteTextarea');
+            ta.value = '';
+            ta.focus();
+        });
+
+        document.getElementById('directPasteSmsBtn').addEventListener('click', async () => {
+            const ta = document.getElementById('smsPasteTextarea');
+            try {
+                if (!navigator.clipboard || !navigator.clipboard.readText) {
+                    throw new Error('Clipboard API unavailable');
+                }
+                const clipText = await navigator.clipboard.readText();
+                if (!clipText || !clipText.trim()) {
+                    showToast('Clipboard is empty. Copy an SMS receipt first.');
+                    ta.focus();
+                    return;
+                }
+                ta.value = clipText.trim();
+                applyAnalyzedSmsToRecordForm(analyzeSmsReceipt(ta.value));
+            } catch (_) {
+                showToast('Tap inside the box below and choose Paste');
+                ta.focus();
+            }
+        });
+
+        document.getElementById('analyzePastedSmsBtn').addEventListener('click', () => {
+            const txt = document.getElementById('smsPasteTextarea').value.trim();
+            if (!txt) {
+                showToast('Please paste or enter the SMS receipt text first.');
+                document.getElementById('smsPasteTextarea').focus();
+                return;
+            }
+            applyAnalyzedSmsToRecordForm(analyzeSmsReceipt(txt));
+        });
+
+        // ---- Scan / Photo SMS Receipt (OCR) Wiring ----
+        let tesseractLoadPromise = null;
+        function ensureTesseractLoaded() {
+            if (window.Tesseract) return Promise.resolve(window.Tesseract);
+            if (tesseractLoadPromise) return tesseractLoadPromise;
+            tesseractLoadPromise = new Promise((resolve, reject) => {
+                const s = document.createElement('script');
+                s.src = 'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';
+                s.async = true;
+                s.onload = () => window.Tesseract ? resolve(window.Tesseract) : reject(new Error('OCR engine failed to initialize'));
+                s.onerror = () => {
+                    tesseractLoadPromise = null;
+                    reject(new Error('Could not load OCR engine. Check internet connection or use Paste SMS.'));
+                };
+                document.head.appendChild(s);
+            });
+            return tesseractLoadPromise;
+        }
+
+        function preprocessReceiptImage(file) {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onerror = () => reject(new Error('Could not read image file'));
+                reader.onload = () => {
+                    const img = new Image();
+                    img.onerror = () => reject(new Error('Invalid image format'));
+                    img.onload = () => {
+                        const maxDim = 1600;
+                        let w = img.width;
+                        let h = img.height;
+                        if (w > maxDim || h > maxDim) {
+                            const scale = maxDim / Math.max(w, h);
+                            w = Math.round(w * scale);
+                            h = Math.round(h * scale);
+                        }
+                        const canvas = document.createElement('canvas');
+                        canvas.width = w;
+                        canvas.height = h;
+                        const ctx = canvas.getContext('2d');
+                        ctx.drawImage(img, 0, 0, w, h);
+
+                        try {
+                            const imgData = ctx.getImageData(0, 0, w, h);
+                            const d = imgData.data;
+                            let lumaSum = 0;
+                            const step = 16;
+                            let samples = 0;
+                            for (let i = 0; i < d.length; i += 4 * step) {
+                                lumaSum += 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+                                samples++;
+                            }
+                            const isDarkBg = samples > 0 && (lumaSum / samples) < 110;
+                            for (let i = 0; i < d.length; i += 4) {
+                                let g = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+                                if (isDarkBg) g = 255 - g;
+                                g = Math.max(0, Math.min(255, (g - 128) * 1.25 + 128));
+                                d[i] = d[i + 1] = d[i + 2] = g;
+                            }
+                            ctx.putImageData(imgData, 0, 0);
+                        } catch (_) {}
+
+                        resolve({
+                            previewUrl: reader.result,
+                            ocrDataUrl: canvas.toDataURL('image/png')
+                        });
+                    };
+                    img.src = reader.result;
+                };
+                reader.readAsDataURL(file);
+            });
+        }
+
+        async function handleSmsImageSelected(file) {
+            if (!file) return;
+            const previewBox = document.getElementById('smsImagePreviewBox');
+            const previewImg = document.getElementById('smsImagePreview');
+            const statusBox = document.getElementById('smsOcrStatus');
+            const statusText = document.getElementById('smsOcrStatusText');
+            const textWrap = document.getElementById('smsScanTextWrap');
+            const textArea = document.getElementById('smsScanExtractedText');
+            const analyzeBtn = document.getElementById('analyzeScannedSmsBtn');
+
+            statusBox.style.display = 'flex';
+            statusText.textContent = 'Preparing receipt image...';
+            analyzeBtn.style.display = 'none';
+
+            try {
+                const { previewUrl, ocrDataUrl } = await preprocessReceiptImage(file);
+                previewImg.src = previewUrl;
+                previewBox.style.display = 'block';
+
+                statusText.textContent = 'Loading text scanner...';
+                const Tesseract = await ensureTesseractLoaded();
+
+                statusText.textContent = 'Reading SMS receipt text...';
+                const result = await Tesseract.recognize(ocrDataUrl, 'eng', {
+                    logger: (m) => {
+                        if (m && m.status === 'recognizing text' && typeof m.progress === 'number') {
+                            statusText.textContent = `Reading SMS receipt... ${Math.round(m.progress * 100)}%`;
+                        }
+                    }
+                });
+
+                const extracted = (result && result.data && result.data.text ? result.data.text : '').trim();
+                statusBox.style.display = 'none';
+                textWrap.style.display = 'block';
+                textArea.value = extracted;
+                analyzeBtn.style.display = 'block';
+
+                if (!extracted) {
+                    showToast('No text detected. Try a clearer photo or paste SMS text.');
+                    textArea.focus();
+                } else {
+                    showToast('Receipt text extracted! Tap Analyze & Review.');
+                }
+            } catch (err) {
+                statusBox.style.display = 'none';
+                textWrap.style.display = 'block';
+                analyzeBtn.style.display = 'block';
+                showToast(err && err.message ? err.message : 'Could not scan image');
+            }
+        }
+
+        document.getElementById('scanSmsFab').addEventListener('click', () => {
+            document.getElementById('smsScanModal').classList.add('open');
+        });
+
+        document.getElementById('closeSmsScanModal').addEventListener('click', () => {
+            document.getElementById('smsScanModal').classList.remove('open');
+        });
+
+        document.getElementById('takeSmsPhotoBtn').addEventListener('click', () => {
+            const inp = document.getElementById('smsCameraInput');
+            inp.value = '';
+            inp.click();
+        });
+
+        document.getElementById('pickSmsGalleryBtn').addEventListener('click', () => {
+            const inp = document.getElementById('smsGalleryInput');
+            inp.value = '';
+            inp.click();
+        });
+
+        document.getElementById('smsCameraInput').addEventListener('change', (e) => {
+            if (e.target.files && e.target.files[0]) handleSmsImageSelected(e.target.files[0]);
+        });
+
+        document.getElementById('smsGalleryInput').addEventListener('change', (e) => {
+            if (e.target.files && e.target.files[0]) handleSmsImageSelected(e.target.files[0]);
+        });
+
+        document.getElementById('analyzeScannedSmsBtn').addEventListener('click', () => {
+            const txt = document.getElementById('smsScanExtractedText').value.trim();
+            if (!txt) {
+                showToast('No receipt text to analyze. Retake photo or enter text.');
+                return;
+            }
+            applyAnalyzedSmsToRecordForm(analyzeSmsReceipt(txt));
+        });
+
+        document.getElementById('switchToPasteSmsBtn').addEventListener('click', () => {
+            document.getElementById('smsScanModal').classList.remove('open');
+            document.getElementById('smsPasteModal').classList.add('open');
+            setTimeout(() => document.getElementById('smsPasteTextarea').focus(), 80);
+        });
+
+        // Close SMS modals when tapping outside the modal sheet
+        ['smsScanModal', 'smsPasteModal'].forEach((id) => {
+            const ov = document.getElementById(id);
+            if (ov) {
+                ov.addEventListener('click', (e) => {
+                    if (e.target === ov) ov.classList.remove('open');
+                });
+            }
+        });
+
+        // Support Android Web Share Target (?text=... shared directly from Messages app)
+        (function handleSharedSmsParam() {
+            try {
+                const params = new URLSearchParams(location.search);
+                const sharedText = (params.get('text') || '').trim();
+                if (!sharedText) return;
+                if (history.replaceState) {
+                    params.delete('text');
+                    params.delete('title');
+                    params.delete('url');
+                    const qs = params.toString();
+                    history.replaceState(null, '', location.pathname + (qs ? '?' + qs : '') + location.hash);
+                }
+                setTimeout(() => {
+                    if (currentUserEmail && usersDb[currentUserEmail]) {
+                        applyAnalyzedSmsToRecordForm(analyzeSmsReceipt(sharedText));
+                    }
+                }, 400);
+            } catch (_) {}
+        })();
 
         document.getElementById('eventForm').addEventListener('submit', (e) => {
             e.preventDefault();
@@ -4910,7 +5751,7 @@
 
         // ---- Check for updates: compares builds, shows what's new, then refreshes the whole app ----
         // Keep APP_BUILD equal to the version number in CACHE_NAME inside sw.js
-        const APP_BUILD = 'v77';
+        const APP_BUILD = 'v78';
         function buildNum(v) { return parseInt(String(v || '').replace(/\D/g, ''), 10) || 0; }
         (function () { const el = document.getElementById('appVersionLabel'); if (el) el.textContent = APP_BUILD; })();
 

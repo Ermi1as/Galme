@@ -1,4 +1,9 @@
 {
+  "v78": [
+    "Scan SMS Receipt button: take a photo or choose a screenshot of any bank or wallet SMS receipt",
+    "Paste SMS button: paste copied SMS receipt text in one tap to auto-detect Debit (Expense) or Credit (Income), Account, Category, Note, and Amount",
+    "Pre-save review step opens the Add Record form so you can check and edit details before saving"
+  ],
   "v77": [
     "Search bar and filter on the Budget tab: search by account, category, note, amount or type",
     "Filter by date (last 30/60/90/180 days or custom), type, account and category",
