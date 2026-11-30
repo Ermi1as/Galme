@@ -48,3 +48,12 @@ category, note, amount or type; filter by date (30/60/90/180 days, all time or
 custom), type, account and category. Download the result as a CSV statement
 (opens in Excel/Sheets) or use PDF / Print. The download icon next to the search
 bar downloads the last 30 days of all records in one tap.
+
+## Backup and Restore (Settings)
+Backup downloads a .csv with the columns ID, Type, Account, Category, Note, Amount,
+EthiopianDate, ISODate (opens correctly in Excel, including Ethiopic text). Restore reads
+this file and the older format without the Account column, asks for confirmation, then
+replaces the current records.
+
+## Reports
+Daily = today, Weekly = last 7 days, Monthly = last 30 days, Yearly = last 365 days.

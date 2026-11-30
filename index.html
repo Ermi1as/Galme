@@ -3063,6 +3063,7 @@
         };
 
         let activeTab = 'records';
+        let pendingReceiptIso = '';
         let budgetSubTab = 'expense';
         let reportPeriod = 'monthly';
         let hideBalances = false;
@@ -4380,6 +4381,7 @@
 
         // ---- Tap Income / Expense on the balance card: open Add Record for that type (like the + button) ----
         function hideSmsReviewBanner() {
+            pendingReceiptIso = '';
             const b = document.getElementById('smsReviewBanner');
             const rawBox = document.getElementById('smsRawPreview');
             const linkBtn = document.getElementById('smsOpenLinkBtn');
@@ -4595,25 +4597,34 @@
         }
 
         function renderReports() {
-            const isDaily = reportPeriod === 'daily';
-            const mult = isDaily ? 1 : (reportPeriod === 'weekly' ? 0.25 : (reportPeriod === 'yearly' ? 12 : 1));
-            const days = isDaily ? 1 : (reportPeriod === 'weekly' ? 7 : (reportPeriod === 'yearly' ? 365 : 26));
-
-            const allExpenses = records.filter(r => r.type === 'expense');
-            const expenses = isDaily ? allExpenses.filter(r => r.isoDate === todayIso()) : allExpenses;
-            const totalSpent = expenses.reduce((s, r) => s + r.amount, 0) * mult;
+            // Real date windows: daily = today, weekly = last 7 days, monthly = last 30 days, yearly = last 365 days
+            const days = reportPeriod === 'daily' ? 1 : (reportPeriod === 'weekly' ? 7 : (reportPeriod === 'yearly' ? 365 : 30));
+            const from = stmIsoOffset(days - 1);
+            const to = todayIso();
+            const expenses = records.filter(r => r.type === 'expense' && r.isoDate >= from && r.isoDate <= to);
+            const totalSpent = expenses.reduce((sum, r) => sum + r.amount, 0);
             const dailyAvg = totalSpent / days;
 
             document.getElementById('reportTotalSpent').textContent = formatMoney(totalSpent);
             document.getElementById('reportDailyAvg').textContent = formatMoney(dailyAvg);
 
-            const cats = ['Others', 'Food & Drinks', 'Transport'];
-            const totals = cats.map(c =>
-                Math.round(expenses.filter(r => r.category === c).reduce((s, r) => s + r.amount, 0) * mult)
-            );
+            // Top spending categories in the period (up to 4) plus "Rest"
+            const byCat = {};
+            expenses.forEach(r => { byCat[r.category] = (byCat[r.category] || 0) + r.amount; });
+            let ranked = Object.keys(byCat).map(c => [c, byCat[c]]).sort((x, y) => y[1] - x[1]);
+            if (ranked.length > 5) {
+                const rest = ranked.slice(4).reduce((sum, x) => sum + x[1], 0);
+                ranked = ranked.slice(0, 4).concat([['Rest', rest]]);
+            }
+            if (!ranked.length) ranked = [['Others', 0], ['Food & Drinks', 0], ['Transport', 0]];
+            const cats = ranked.map(x => x[0]);
+            const totals = ranked.map(x => Math.round(x[1]));
 
             const barCanvas = document.getElementById('barChartCanvas');
             const ctx = barCanvas.getContext('2d');
+            const pieCanvas = document.getElementById('pieChartCanvas');
+            const pctx = pieCanvas.getContext('2d');
+            if (!ctx || !pctx) return;
             const w = barCanvas.width;
             const h = barCanvas.height;
             ctx.clearRect(0, 0, w, h);
@@ -4640,25 +4651,24 @@
             ctx.setLineDash([]);
 
             const colW = plotW / cats.length;
+            const barW = Math.min(34, colW - 8);
             cats.forEach((cat, idx) => {
                 const barH = (totals[idx] / maxVal) * plotH;
-                const bx = padLeft + idx * colW + (colW - 34) / 2;
+                const bx = padLeft + idx * colW + (colW - barW) / 2;
                 const by = padTop + plotH - barH;
 
                 ctx.fillStyle = '#e2e8f0';
-                ctx.fillRect(bx, by, 34, barH);
+                ctx.fillRect(bx, by, barW, barH);
                 ctx.fillStyle = '#183e8a';
-                ctx.fillRect(bx, by, 34, 3);
+                ctx.fillRect(bx, by, barW, 3);
 
                 ctx.fillStyle = '#4b5563';
-                ctx.fillText(cat.length > 10 ? cat.slice(0, 9) + '..' : cat, bx - 4, h - 14);
+                ctx.fillText(cat.length > 9 ? cat.slice(0, 8) + '..' : cat, bx - 4, h - 14);
             });
 
-            const pieCanvas = document.getElementById('pieChartCanvas');
-            const pctx = pieCanvas.getContext('2d');
             pctx.clearRect(0, 0, 170, 170);
-            const colors = ['#93c5fd', '#a7f3d0', '#fed7aa'];
-            const sum = totals.reduce((a, b) => a + b, 0);
+            const colors = ['#93c5fd', '#a7f3d0', '#fed7aa', '#fbcfe8', '#ddd6fe'];
+            const sum = totals.reduce((p, q) => p + q, 0);
 
             if (sum === 0) {
                 pctx.beginPath();
@@ -4684,7 +4694,7 @@
             cats.forEach((cat, idx) => {
                 const item = document.createElement('div');
                 item.className = 'legend-item';
-                item.innerHTML = `<span class="legend-dot" style="background:${colors[idx]};"></span><span>${totals[idx]} ${cat}</span>`;
+                item.innerHTML = `<span class="legend-dot" style="background:${colors[idx]};"></span><span>${totals[idx]} ${escapeHtml(cat)}</span>`;
                 legend.appendChild(item);
             });
         }
@@ -5137,6 +5147,7 @@
             const amount = parseFloat(document.getElementById('recAmount').value);
             if (!rawNote || isNaN(amount) || amount <= 0) return;
 
+            const recIso = pendingReceiptIso || todayIso();
             records.unshift({
                 id: Date.now(),
                 type,
@@ -5144,8 +5155,8 @@
                 category,
                 note,
                 amount,
-                ethDate: formatEthiopian(todayIso()),
-                isoDate: todayIso()
+                ethDate: formatEthiopian(recIso),
+                isoDate: recIso
             });
             saveUserState();
             renderAll();
@@ -5179,7 +5190,7 @@
         function detectSmsAccount(text) {
             const lower = text.toLowerCase();
             const rules = [
-                { account: 'telebirr', strong: [/telebirr\s+balance/i, /using\s+telebirr/i, /^dear\s+[^,\n]+,\s*you\s+have\s+(?:received|paid|transferred)\s+etb/i, /\btelebirr\b/i], weak: [/\b127\b/] },
+                { account: 'telebirr', strong: [/telebirr\s+balance/i, /using\s+telebirr/i, /^dear\s+[^,\n]+?,?\s+you\s+have\s+(?:received|paid|transferred|sent|bought\s+airtime\s+of)\s+(?:etb|birr)/i, /\be-?money\s+account\b/i, /\btelebirr\b/i], weak: [/\b127\b/] },
                 { account: 'CBE Birr', strong: [/cbe\s*birr/i, /cbebirr/i], weak: [] },
                 { account: 'M-PESA', strong: [/m-?pesa/i, /safaricom\s+m-?pesa/i], weak: [] },
                 { account: 'Awash Birr', strong: [/awash\s*birr/i], weak: [] },
@@ -5331,10 +5342,11 @@
 
         function extractSmsNote(text, account, typeLabel) {
             const parts = [];
-            const partyMatch = /(?:from|to|paid\s+to|for|merchant)\s+([A-Za-z][A-Za-z0-9 .&'-]{2,36}?)(?=\s*(?:\(|\bon\b|\bat\b|\bwith\b|\byour\b|\bref\b|\btxn\b|\btransaction\b|[.,;\n]|$))/i.exec(text);
+            const noteText = text.replace(/thank\s+you[^.\n]*[.!]?/gi, ' ').replace(/https?:\/\/\S+/gi, ' ').replace(/\(?\+?\d[\d*]{5,}\)?/g, ' ');
+            const partyMatch = /(?:from|to|paid\s+to|merchant)\s+([A-Za-z][A-Za-z0-9 .&'-]{2,36}?)(?=\s*(?:\(|\bon\b|\bat\b|\bwith\b|\byour\b|\bref\b|\btxn\b|\btransaction\b|[.,;\n]|$))/i.exec(noteText);
             if (partyMatch && partyMatch[1]) {
                 const cleanedParty = partyMatch[1].trim().replace(/\s+/g, ' ');
-                if (!/^(?:etb|birr|your|the|account|balance)$/i.test(cleanedParty)) {
+                if (!/^(?:etb|birr|your|the|my|account|balance|banking)\b/i.test(cleanedParty)) {
                     const prep = /\bfrom\b/i.test(partyMatch[0].slice(0, 6)) ? 'From ' : 'To ';
                     parts.push(prep + cleanedParty);
                 }
@@ -5353,6 +5365,28 @@
             return parts.join(' • ').slice(0, 110);
         }
 
+        // Finds the transaction date in a receipt (dd/mm/yyyy or yyyy-mm-dd). Ignores future, very old and invalid dates.
+        function extractReceiptDate(text) {
+            const toIso = (y, m, d) => {
+                const dt = new Date(y, m - 1, d);
+                if (dt.getFullYear() !== y || dt.getMonth() !== m - 1 || dt.getDate() !== d) return '';
+                return y + '-' + String(m).padStart(2, '0') + '-' + String(d).padStart(2, '0');
+            };
+            let iso = '';
+            let m = /\b(20\d{2})[\/\-.](\d{1,2})[\/\-.](\d{1,2})\b/.exec(text);
+            if (m) iso = toIso(+m[1], +m[2], +m[3]);
+            if (!iso) {
+                m = /\b(\d{1,2})[\/\-.](\d{1,2})[\/\-.](20\d{2})\b/.exec(text);
+                if (m) {
+                    let a = +m[1], b = +m[2];
+                    iso = (b > 12 && a <= 12) ? toIso(+m[3], a, b) : toIso(+m[3], b, a);
+                }
+            }
+            if (!iso) return '';
+            if (iso > todayIso() || iso < stmIsoOffset(1095)) return '';
+            return iso;
+        }
+
         function analyzeSmsReceipt(rawText) {
             const text = normalizeSmsText(rawText);
             const account = detectSmsAccount(text);
@@ -5360,7 +5394,7 @@
             const amount = extractSmsAmount(text);
             const category = detectSmsCategory(text, type);
             const note = extractSmsNote(text, account, label);
-            return { type, label, account, category, note, amount, rawText: text };
+            return { type, label, account, category, note, amount, isoDate: extractReceiptDate(text), rawText: text };
         }
 
         function applyAnalyzedSmsToRecordForm(parsed) {
@@ -5406,6 +5440,8 @@
                     linkBtn.removeAttribute('href');
                 }
             }
+            pendingReceiptIso = /^\d{4}-\d{2}-\d{2}$/.test(parsed.isoDate || '') ? parsed.isoDate : '';
+            if (pendingReceiptIso) sub.textContent += ' \u2022 Dated ' + pendingReceiptIso;
             banner.style.display = 'block';
 
             if (typeof stopQrScanner === 'function') stopQrScanner();
@@ -6347,18 +6383,53 @@
             saveUserState();
         });
 
+        // CSV helpers: proper quoting, and protection against spreadsheet formula injection
+        function csvEscape(v) { return '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"'; }
+        function csvSafeText(v) { const t = String(v == null ? '' : v); return /^[=+\-@\t\r]/.test(t) ? "'" + t : t; }
+        function csvUnsafeText(v) { return String(v == null ? '' : v).replace(/^'(?=[=+\-@\t\r])/, ''); }
+        function recNoteText(r) {
+            const p = (r.account || 'Cash') + ' \u2022 ';
+            const n = String(r.note || '');
+            return n.indexOf(p) === 0 ? n.slice(p.length) : n;
+        }
+        function parseCsvText(text) {
+            const rows = [];
+            let row = [], cell = '', inQ = false;
+            const t = String(text || '').replace(/^\uFEFF/, '');
+            for (let i = 0; i < t.length; i++) {
+                const c = t[i];
+                if (inQ) {
+                    if (c === '"') { if (t[i + 1] === '"') { cell += '"'; i++; } else inQ = false; }
+                    else cell += c;
+                } else if (c === '"') { inQ = true; }
+                else if (c === ',') { row.push(cell); cell = ''; }
+                else if (c === '\n' || c === '\r') {
+                    if (c === '\r' && t[i + 1] === '\n') i++;
+                    row.push(cell); cell = '';
+                    if (row.some(x => x !== '')) rows.push(row);
+                    row = [];
+                } else cell += c;
+            }
+            row.push(cell);
+            if (row.some(x => x !== '')) rows.push(row);
+            return rows;
+        }
+
         function exportCsv() {
-            const rows = [['ID', 'Type', 'Category', 'Note', 'Amount', 'EthiopianDate', 'ISODate']];
+            const rows = [['ID', 'Type', 'Account', 'Category', 'Note', 'Amount', 'EthiopianDate', 'ISODate']];
             records.forEach(r => {
-                rows.push([r.id, r.type, `"${r.category}"`, `"${r.note.replace(/"/g, '""')}"`, r.amount, `"${r.ethDate}"`, r.isoDate]);
+                rows.push([r.id, r.type, csvSafeText(r.account || 'Cash'), csvSafeText(r.category), csvSafeText(r.note || ''), Number(r.amount).toFixed(2), r.ethDate || formatEthiopian(r.isoDate), r.isoDate]);
             });
-            const blob = new Blob([rows.map(r => r.join(',')).join('\n')], { type: 'text/csv;charset=utf-8;' });
+            const text = '\uFEFF' + rows.map(r => r.map(csvEscape).join(',')).join('\r\n');
+            const blob = new Blob([text], { type: 'text/csv;charset=utf-8;' });
             const url = URL.createObjectURL(blob);
             const a = document.createElement('a');
             a.href = url;
             a.download = `ledger-${currentUserEmail}-${todayIso()}.csv`;
+            document.body.appendChild(a);
             a.click();
-            URL.revokeObjectURL(url);
+            a.remove();
+            setTimeout(() => URL.revokeObjectURL(url), 4000);
             showToast('CSV Backup downloaded');
         }
 
@@ -6370,31 +6441,68 @@
         });
 
         document.getElementById('csvFileInput').addEventListener('change', (e) => {
-            const file = e.target.files[0];
+            const input = e.target;
+            const file = input.files[0];
             if (!file) return;
             const reader = new FileReader();
-            reader.onload = (evt) => {
-                const lines = evt.target.result.split(/\r?\n/).slice(1).filter(Boolean);
-                const imported = [];
-                lines.forEach((line, i) => {
-                    const parts = line.split(',');
-                    if (parts.length >= 5) {
+            reader.onerror = () => { showToast('Could not read this file'); input.value = ''; };
+            reader.onload = async (evt) => {
+                try {
+                    const rows = parseCsvText(evt.target.result);
+                    if (rows.length < 2) { showToast('No records found in this file'); return; }
+                    const header = rows[0].map(h => String(h).trim().toLowerCase());
+                    const col = (name) => header.indexOf(name);
+                    const iType = col('type'), iAmount = col('amount');
+                    if (iType === -1 || iAmount === -1) { showToast('This is not a ledger backup file'); return; }
+                    const iId = col('id'), iAcc = col('account'), iCat = col('category'), iNote = col('note');
+                    const iEth = col('ethiopiandate'), iIso = col('isodate');
+                    const knownAccounts = Array.from(document.getElementById('recAccount').options).map(o => o.value);
+                    const seen = new Set();
+                    const imported = [];
+                    rows.slice(1).forEach((r, i) => {
+                        const amount = parseFloat(String(r[iAmount] || '').replace(/,/g, ''));
+                        const type = String(r[iType] || '').trim().toLowerCase();
+                        if (!(amount > 0) || (type !== 'income' && type !== 'expense')) return;
+                        const note = csvUnsafeText(iNote > -1 ? r[iNote] : '');
+                        let account = csvUnsafeText(iAcc > -1 ? r[iAcc] : '');
+                        if (!account) {
+                            const m = knownAccounts.find(a => note.indexOf(a + ' \u2022 ') === 0);
+                            account = m || 'Cash';
+                        }
+                        const isoRaw = String(iIso > -1 ? r[iIso] : '').trim();
+                        const iso = /^\d{4}-\d{2}-\d{2}$/.test(isoRaw) ? isoRaw : todayIso();
+                        let id = Number(iId > -1 ? r[iId] : NaN);
+                        if (!Number.isFinite(id) || seen.has(id)) id = Date.now() + i;
+                        while (seen.has(id)) id++;
+                        seen.add(id);
                         imported.push({
-                            id: Date.now() + i,
-                            type: parts[1].trim() === 'income' ? 'income' : 'expense',
-                            category: parts[2].replace(/^"|"$/g, ''),
-                            note: parts[3].replace(/^"|"$/g, ''),
-                            amount: parseFloat(parts[4]) || 0,
-                            ethDate: (parts[5] || formatEthiopian(todayIso())).replace(/^"|"$/g, ''),
-                            isoDate: (parts[6] || todayIso()).trim()
+                            id: id,
+                            type: type,
+                            account: account,
+                            category: csvUnsafeText(iCat > -1 ? r[iCat] : '') || (type === 'income' ? 'Other' : 'Others'),
+                            note: note,
+                            amount: amount,
+                            ethDate: (iEth > -1 && String(r[iEth] || '').trim()) || formatEthiopian(iso),
+                            isoDate: iso
                         });
-                    }
-                });
-                if (imported.length > 0) {
+                    });
+                    if (!imported.length) { showToast('No valid records found in this file'); return; }
+                    const ok = await askConfirm('Restore backup?',
+                        'Replace your current ' + records.length + ' record' + (records.length === 1 ? '' : 's') + ' with the ' + imported.length + ' record' + (imported.length === 1 ? '' : 's') + ' from this file?',
+                        'Restore', true);
+                    if (!ok) return;
+                    // Keep cloud sync consistent: records dropped by the restore count as deleted, restored ones are alive again
+                    const keepIds = new Set(imported.map(r => String(r.id)));
+                    records.forEach(r => { if (!keepIds.has(String(r.id))) markIdDeleted(currentUserEmail, r.id); });
+                    const dead = getDeletedIdsSet(currentUserEmail);
+                    keepIds.forEach(id => dead.delete(id));
+                    try { localStorage.setItem(deletedIdsKey(currentUserEmail), JSON.stringify(Array.from(dead).slice(-5000))); } catch (_) {}
                     records = imported;
                     saveUserState();
                     renderAll();
-                    showToast(`Restored ${imported.length} records`);
+                    showToast('Restored ' + imported.length + ' records');
+                } finally {
+                    input.value = '';
                 }
             };
             reader.readAsText(file);
@@ -6821,8 +6929,8 @@
             const u = usersDb[currentUserEmail] || {};
             const rows = [
                 ['Bookkeeping Ledger - Statement'],
-                ['Account holder', u.name || currentUserEmail],
-                ['Email', currentUserEmail],
+                ['Account holder', csvSafeText(u.name || currentUserEmail)],
+                ['Email', csvSafeText(currentUserEmail)],
                 ['Period', stmPeriodText(st)],
                 ['Filters', stmFilterText(st)],
                 ['Currency', settings.currency],
@@ -6834,7 +6942,7 @@
             list.forEach(r => {
                 const signed = r.type === 'income' ? Number(r.amount) : -Number(r.amount);
                 bal += signed;
-                rows.push([r.isoDate, formatEthiopian(r.isoDate) || r.ethDate || '', r.type === 'income' ? 'Income' : 'Expense', r.account || 'Cash', r.category, r.note || '', signed.toFixed(2), bal.toFixed(2)]);
+                rows.push([r.isoDate, formatEthiopian(r.isoDate) || r.ethDate || '', r.type === 'income' ? 'Income' : 'Expense', csvSafeText(r.account || 'Cash'), csvSafeText(r.category), csvSafeText(recNoteText(r)), signed.toFixed(2), bal.toFixed(2)]);
             });
             rows.push([], ['Total income', t.inc.toFixed(2)], ['Total expense', t.exp.toFixed(2)], ['Net balance', t.net.toFixed(2)], ['Records', list.length]);
             return '\uFEFF' + rows.map(r => r.map(stmCsvCell).join(',')).join('\r\n');
@@ -6865,7 +6973,7 @@
             const rowsHtml = list.map(r => {
                 const signed = r.type === 'income' ? Number(r.amount) : -Number(r.amount);
                 bal += signed;
-                return `<tr><td>${escapeHtml(stmDateText(r))}</td><td>${r.type === 'income' ? 'Income' : 'Expense'}</td><td>${escapeHtml(r.account || 'Cash')}</td><td>${escapeHtml(r.category)}</td><td>${escapeHtml(r.note || '')}</td><td class="n ${signed >= 0 ? 'g' : 'r'}">${signed >= 0 ? '+' : '-'}${stmMoney(Math.abs(signed))}</td><td class="n">${stmMoney(bal)}</td></tr>`;
+                return `<tr><td>${escapeHtml(stmDateText(r))}</td><td>${r.type === 'income' ? 'Income' : 'Expense'}</td><td>${escapeHtml(r.account || 'Cash')}</td><td>${escapeHtml(r.category)}</td><td>${escapeHtml(recNoteText(r))}</td><td class="n ${signed >= 0 ? 'g' : 'r'}">${signed >= 0 ? '+' : '-'}${stmMoney(Math.abs(signed))}</td><td class="n">${stmMoney(bal)}</td></tr>`;
             }).join('');
             return `<!doctype html><html><head><meta charset="utf-8"><title>Statement</title><style>
                 body{font-family:Arial,Helvetica,sans-serif;color:#111;margin:24px;font-size:12px}
@@ -7001,7 +7109,7 @@
             const shown = list.slice().reverse().slice(0, 100);
             box.innerHTML = shown.map(r => {
                 const inc = r.type === 'income';
-                const sub = [stmDateText(r), r.account || 'Cash', r.note].filter(Boolean).map(escapeHtml).join(' \u2022 ');
+                const sub = [stmDateText(r), r.account || 'Cash', recNoteText(r)].filter(Boolean).map(escapeHtml).join(' \u2022 ');
                 return `<div class="stm-row"><div><div class="t">${escapeHtml(r.category)}</div><div class="s">${sub}</div></div><div class="a ${inc ? 'amount-pos' : 'amount-neg'}">${inc ? '+' : '-'}${stmMoney(r.amount)}</div></div>`;
             }).join('') + (list.length > shown.length ? `<div class="stm-empty">Showing latest ${shown.length} of ${list.length}. The download includes all ${list.length}.</div>` : '');
         }
@@ -7053,7 +7161,7 @@
 
         // ---- Check for updates: compares builds, shows what's new, then refreshes the whole app ----
         // Keep APP_BUILD equal to the version number in CACHE_NAME inside sw.js
-        const APP_BUILD = 'v86';
+        const APP_BUILD = 'v87';
         function buildNum(v) { return parseInt(String(v || '').replace(/\D/g, ''), 10) || 0; }
         (function () { const el = document.getElementById('appVersionLabel'); if (el) el.textContent = APP_BUILD; })();
 
