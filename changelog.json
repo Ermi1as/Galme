@@ -1,4 +1,7 @@
 {
+  "v79": [
+    "Merged Manual Record, Scan SMS Receipt, and Paste SMS Receipt into a single option list under the + button"
+  ],
   "v78": [
     "Scan SMS Receipt button: take a photo or choose a screenshot of any bank or wallet SMS receipt",
     "Paste SMS button: paste copied SMS receipt text in one tap to auto-detect Debit (Expense) or Credit (Income), Account, Category, Note, and Amount",

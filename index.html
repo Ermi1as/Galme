@@ -1222,52 +1222,70 @@
             left: max(18px, calc(50vw - 222px));
         }
 
-        /* Center SMS Receipt Scanner & Paste Buttons on Records Screen */
-        .sms-fab-group {
-            position: fixed;
-            bottom: 82px;
-            left: 50%;
-            transform: translateX(-50%);
-            height: 54px;
+        /* Merged '+' Add Record Option List */
+        .add-option-list {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            margin-top: 4px;
+        }
+        .add-option-item {
+            width: 100%;
             display: flex;
             align-items: center;
-            gap: 6px;
-            z-index: 45;
-            max-width: calc(100vw - 154px);
+            justify-content: space-between;
+            gap: 12px;
+            padding: 13px 14px;
+            border-radius: 14px;
+            border: 1px solid var(--border);
+            background: var(--bg);
+            color: var(--text);
+            text-align: left;
+            cursor: pointer;
+            transition: transform 0.12s, background 0.15s, border-color 0.15s;
         }
-        .sms-fab-btn {
-            height: 46px;
-            padding: 0 11px;
-            border-radius: 23px;
-            background: linear-gradient(145deg, rgba(24, 62, 138, 0.94), rgba(37, 99, 235, 0.90));
-            backdrop-filter: var(--liquid-blur);
-            -webkit-backdrop-filter: var(--liquid-blur);
-            border: 1px solid rgba(255, 255, 255, 0.35);
-            box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.42), 0 8px 20px rgba(24, 62, 138, 0.32);
+        .add-option-item:active {
+            transform: scale(0.985);
+            border-color: #2563eb;
+            background: rgba(37, 99, 235, 0.08);
+        }
+        .add-option-left {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            min-width: 0;
+        }
+        .add-option-icon {
+            width: 42px;
+            height: 42px;
+            border-radius: 12px;
+            background: linear-gradient(145deg, #183e8a, #2563eb);
             color: #ffffff;
-            display: inline-flex;
+            display: flex;
             align-items: center;
             justify-content: center;
-            gap: 5px;
-            font-size: 0.72rem;
-            font-weight: 700;
-            letter-spacing: 0.01em;
-            white-space: nowrap;
-            cursor: pointer;
-            transition: transform 0.15s, box-shadow 0.15s;
-        }
-        .sms-fab-btn:active {
-            transform: scale(0.95);
-        }
-        .sms-fab-btn svg {
             flex-shrink: 0;
+            box-shadow: 0 4px 10px rgba(24, 62, 138, 0.22);
         }
-        @media (max-width: 375px) {
-            .sms-fab-btn {
-                padding: 0 9px;
-                font-size: 0.67rem;
-                gap: 4px;
-            }
+        .add-option-text {
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+            min-width: 0;
+        }
+        .add-option-title {
+            font-size: 0.94rem;
+            font-weight: 700;
+            color: var(--text);
+        }
+        .add-option-desc {
+            font-size: 0.78rem;
+            color: var(--text-muted);
+            line-height: 1.3;
+        }
+        .add-option-arrow {
+            color: var(--text-muted);
+            flex-shrink: 0;
         }
 
         /* SMS Scanner & Paste Modals */
@@ -2242,16 +2260,6 @@
         <button class="fab menu-fab" id="menuFab" aria-label="Menu">
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
         </button>
-        <div class="sms-fab-group" id="smsFabGroup" aria-label="Import from SMS receipt">
-            <button type="button" class="sms-fab-btn" id="scanSmsFab" aria-label="Take picture or scan SMS receipt">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
-                <span>Scan SMS</span>
-            </button>
-            <button type="button" class="sms-fab-btn" id="pasteSmsFab" aria-label="Paste copied SMS receipt text">
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
-                <span>Paste SMS</span>
-            </button>
-        </div>
 
         <!-- BOTTOM NAVIGATION BAR -->
         <nav class="bottom-nav">
@@ -2281,6 +2289,56 @@
     <!-- ========================================== -->
     <!-- MODALS: ADD RECORD, ADD EVENT, EMAILJS     -->
     <!-- ========================================== -->
+    <!-- MODAL: ADD RECORD OPTIONS LIST (MERGED UNDER +) -->
+    <div class="modal-overlay" id="addOptionsModal">
+        <div class="modal-sheet">
+            <div class="modal-head">
+                <h3>Add Record</h3>
+                <button class="close-modal" id="closeAddOptionsModal">&times;</button>
+            </div>
+            <div class="add-option-list" role="menu">
+                <button type="button" class="add-option-item" id="optManualRecord" role="menuitem">
+                    <div class="add-option-left">
+                        <span class="add-option-icon">
+                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+                        </span>
+                        <div class="add-option-text">
+                            <span class="add-option-title">Manual Record</span>
+                            <span class="add-option-desc">Enter income or expense details manually</span>
+                        </div>
+                    </div>
+                    <svg class="add-option-arrow" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+                </button>
+
+                <button type="button" class="add-option-item" id="optScanSmsReceipt" role="menuitem">
+                    <div class="add-option-left">
+                        <span class="add-option-icon">
+                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+                        </span>
+                        <div class="add-option-text">
+                            <span class="add-option-title">Scan SMS Receipt</span>
+                            <span class="add-option-desc">Take a photo or pick an SMS receipt screenshot</span>
+                        </div>
+                    </div>
+                    <svg class="add-option-arrow" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+                </button>
+
+                <button type="button" class="add-option-item" id="optPasteSmsReceipt" role="menuitem">
+                    <div class="add-option-left">
+                        <span class="add-option-icon">
+                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1" ry="1"/></svg>
+                        </span>
+                        <div class="add-option-text">
+                            <span class="add-option-title">Paste SMS Receipt</span>
+                            <span class="add-option-desc">Paste copied bank or wallet SMS receipt text</span>
+                        </div>
+                    </div>
+                    <svg class="add-option-arrow" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+                </button>
+            </div>
+        </div>
+    </div>
+
     <div class="modal-overlay" id="recordModal">
         <div class="modal-sheet">
             <div class="modal-head">
@@ -3917,8 +3975,6 @@
             document.getElementById('resetRecordsBtn').style.display = (activeTab === 'records') ? 'flex' : 'none';
             leftBtn.style.display = (activeTab === 'records') ? 'none' : 'flex';
             document.getElementById('menuFab').style.display = (activeTab === 'records') ? 'flex' : 'none';
-            const smsFabGroupEl = document.getElementById('smsFabGroup');
-            if (smsFabGroupEl) smsFabGroupEl.style.display = (activeTab === 'records') ? 'flex' : 'none';
 
             const fab = document.getElementById('mainFab');
             fab.style.display = (activeTab === 'records' || activeTab === 'budget' || activeTab === 'events') ? 'flex' : 'none';
@@ -4254,13 +4310,42 @@
             if (activeTab === 'events') {
                 document.getElementById('eventModal').classList.add('open');
             } else {
-                hideSmsReviewBanner();
-                if (activeTab === 'budget') {
-                    document.getElementById('recType').value = budgetSubTab;
-                    populateRecordCategories(budgetSubTab);
-                }
-                document.getElementById('recordModal').classList.add('open');
+                document.getElementById('addOptionsModal').classList.add('open');
             }
+        });
+
+        document.getElementById('closeAddOptionsModal').addEventListener('click', () => {
+            document.getElementById('addOptionsModal').classList.remove('open');
+        });
+
+        document.getElementById('addOptionsModal').addEventListener('click', (e) => {
+            if (e.target.id === 'addOptionsModal') {
+                e.target.classList.remove('open');
+            }
+        });
+
+        document.getElementById('optManualRecord').addEventListener('click', () => {
+            document.getElementById('addOptionsModal').classList.remove('open');
+            hideSmsReviewBanner();
+            if (activeTab === 'budget') {
+                document.getElementById('recType').value = budgetSubTab;
+                populateRecordCategories(budgetSubTab);
+            }
+            document.getElementById('recordModal').classList.add('open');
+        });
+
+        document.getElementById('optScanSmsReceipt').addEventListener('click', () => {
+            document.getElementById('addOptionsModal').classList.remove('open');
+            document.getElementById('smsScanModal').classList.add('open');
+        });
+
+        document.getElementById('optPasteSmsReceipt').addEventListener('click', () => {
+            document.getElementById('addOptionsModal').classList.remove('open');
+            document.getElementById('smsPasteModal').classList.add('open');
+            setTimeout(() => {
+                const ta = document.getElementById('smsPasteTextarea');
+                if (ta) ta.focus();
+            }, 80);
         });
 
         document.getElementById('closeRecordModal').addEventListener('click', () => {
@@ -4791,13 +4876,6 @@
         }
 
         // ---- Paste SMS Modal Wiring ----
-        document.getElementById('pasteSmsFab').addEventListener('click', () => {
-            document.getElementById('smsPasteModal').classList.add('open');
-            setTimeout(() => {
-                const ta = document.getElementById('smsPasteTextarea');
-                if (ta) ta.focus();
-            }, 80);
-        });
 
         document.getElementById('closeSmsPasteModal').addEventListener('click', () => {
             document.getElementById('smsPasteModal').classList.remove('open');
@@ -4962,9 +5040,7 @@
             }
         }
 
-        document.getElementById('scanSmsFab').addEventListener('click', () => {
-            document.getElementById('smsScanModal').classList.add('open');
-        });
+
 
         document.getElementById('closeSmsScanModal').addEventListener('click', () => {
             document.getElementById('smsScanModal').classList.remove('open');
@@ -5751,7 +5827,7 @@
 
         // ---- Check for updates: compares builds, shows what's new, then refreshes the whole app ----
         // Keep APP_BUILD equal to the version number in CACHE_NAME inside sw.js
-        const APP_BUILD = 'v78';
+        const APP_BUILD = 'v79';
         function buildNum(v) { return parseInt(String(v || '').replace(/\D/g, ''), 10) || 0; }
         (function () { const el = document.getElementById('appVersionLabel'); if (el) el.textContent = APP_BUILD; })();
 

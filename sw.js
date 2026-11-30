@@ -1,4 +1,4 @@
-const CACHE_NAME = 'bookkeeping-ledger-v78';
+const CACHE_NAME = 'bookkeeping-ledger-v79';
 const ASSETS = [
   './',
   './index.html',
