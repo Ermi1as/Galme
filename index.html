@@ -5,10 +5,6 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>Bookkeeping Ledger — Multi-User Expense & Bookkeeping</title>
     <link rel="manifest" href="./manifest.json">
-    <link rel="dns-prefetch" href="https://cdn.jsdelivr.net">
-    <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
-    <link rel="dns-prefetch" href="https://api.emailjs.com">
-    <link rel="preconnect" href="https://api.emailjs.com" crossorigin>
     <link rel="icon" type="image/png" href="./icon-192.png">
     <link rel="apple-touch-icon" href="./icon-192.png">
     <meta name="theme-color" content="#183e8a">
@@ -1130,36 +1126,19 @@
         .settings-group,
         .segmented-control,
         .sub-tabs {
-            background: rgba(255, 255, 255, 0.92);
-            border: 1px solid rgba(255, 255, 255, 0.85);
-            box-shadow: 0 4px 14px rgba(15, 23, 42, 0.05);
-        }
-        body.night-mode .auth-card,
-        body.night-mode .record-card,
-        body.night-mode .kpi-card,
-        body.night-mode .chart-card,
-        body.night-mode .settings-group,
-        body.night-mode .segmented-control,
-        body.night-mode .sub-tabs {
-            background: rgba(30, 41, 59, 0.92);
-            border: 1px solid rgba(148, 163, 184, 0.18);
-            box-shadow: 0 4px 14px rgba(0, 0, 0, 0.28);
-        }
-        .record-card {
-            content-visibility: auto;
-            contain-intrinsic-size: auto 72px;
-        }
-        .app-header,
-        .bottom-nav,
-        .fab {
-            transform: translateZ(0);
-            will-change: transform;
+            background: var(--liquid-surface);
+            backdrop-filter: var(--liquid-blur);
+            -webkit-backdrop-filter: var(--liquid-blur);
+            border: 1px solid var(--liquid-border);
+            box-shadow: var(--liquid-highlight);
         }
 
         .cat-icon-box,
         .settings-icon {
-            background: rgba(24, 62, 138, 0.10);
-            border: 1px solid rgba(255, 255, 255, 0.55);
+            background: rgba(24, 62, 138, 0.1);
+            backdrop-filter: blur(8px);
+            -webkit-backdrop-filter: blur(8px);
+            border: 1px solid rgba(255, 255, 255, 0.45);
         }
 
         body.night-mode .cat-icon-box,
@@ -1730,7 +1709,9 @@
         /* Records header: dark blue liquid */
         .app-header {
             background-color: #0b1f4d;
-            background-image: linear-gradient(120deg, #081a43, #12306f 50%, #1d4fb3);
+            background-image: linear-gradient(120deg, #081a43, #12306f, #1d4fb3, #12306f, #081a43);
+            background-size: 300% 100%;
+            animation: liquidFlow 8s ease-in-out infinite;
             overflow: hidden;
             border-bottom: 1px solid rgba(255, 255, 255, 0.18);
             box-shadow: inset 0 2px 5px rgba(255, 255, 255, 0.22), inset 0 -3px 8px rgba(2, 10, 35, 0.55), 0 4px 14px rgba(8, 26, 67, 0.35);
@@ -1752,7 +1733,9 @@
         .hero-card {
             position: relative;
             overflow: hidden;
-            background: linear-gradient(135deg, #0b1f4d, #1e3a8a 55%, #2563eb);
+            background: linear-gradient(120deg, #0b1f4d, #1e3a8a, #2563eb, #1e3a8a, #0b1f4d);
+            background-size: 300% 100%;
+            animation: liquidFlow 9s ease-in-out infinite;
             border: 1px solid rgba(255, 255, 255, 0.38);
             box-shadow:
                 inset 0 2px 8px rgba(255, 255, 255, 0.38),
@@ -1769,8 +1752,9 @@
         .hero-card::after {
             content: "";
             position: absolute; width: 190px; height: 190px; right: -50px; bottom: -80px;
-            background: radial-gradient(circle, rgba(125, 211, 252, 0.36), rgba(125, 211, 252, 0) 70%);
+            background: radial-gradient(circle, rgba(125, 211, 252, 0.40), rgba(125, 211, 252, 0) 70%);
             border-radius: 50%;
+            animation: liquidBlob 8s ease-in-out infinite;
             pointer-events: none;
         }
         .hero-card > * { position: relative; z-index: 1; }
@@ -3063,7 +3047,6 @@
         };
 
         let activeTab = 'records';
-        let pendingReceiptIso = '';
         let budgetSubTab = 'expense';
         let reportPeriod = 'monthly';
         let hideBalances = false;
@@ -3299,27 +3282,19 @@
             const mergedEvents = mergeRecordsById(events, remoteRow.events, deletedSet);
             const remoteRecordsJson = JSON.stringify(Array.isArray(remoteRow.records) ? remoteRow.records : []);
             const remoteEventsJson = JSON.stringify(Array.isArray(remoteRow.events) ? remoteRow.events : []);
-            const mergedRecordsJson = JSON.stringify(mergedRecords);
-            const mergedEventsJson = JSON.stringify(mergedEvents);
-            const hadPending = hasPendingCloudSync(normEmail);
+            const needsCloudUpdate = true;
 
             records = mergedRecords;
             events = mergedEvents;
             try {
-                localStorage.setItem(userRecordsKey(normEmail), mergedRecordsJson);
-                localStorage.setItem(userEventsKey(normEmail), mergedEventsJson);
+                localStorage.setItem(userRecordsKey(normEmail), JSON.stringify(records));
+                localStorage.setItem(userEventsKey(normEmail), JSON.stringify(events));
             } catch (_) {}
 
-            let settingsChanged = false;
-            if (remoteRow.settings && typeof remoteRow.settings === 'object' && !hadPending) {
-                const nextSettings = Object.assign({}, settings, remoteRow.settings);
-                if (JSON.stringify(nextSettings) !== JSON.stringify(settings)) {
-                    settings = nextSettings;
-                    settingsChanged = true;
-                    try { localStorage.setItem(userSettingsKey(normEmail), JSON.stringify(settings)); } catch (_) {}
-                }
+            if (remoteRow.settings && typeof remoteRow.settings === 'object' && !hasPendingCloudSync(normEmail)) {
+                settings = Object.assign({}, settings, remoteRow.settings);
+                try { localStorage.setItem(userSettingsKey(normEmail), JSON.stringify(settings)); } catch (_) {}
             }
-            const needsCloudUpdate = hadPending || settingsChanged || (mergedRecordsJson !== remoteRecordsJson) || (mergedEventsJson !== remoteEventsJson);
 
             if (needsCloudUpdate && pushMergedBack) {
                 await pushCloudUserRow(normEmail, usersDb[normEmail], records, events, settings);
@@ -3551,6 +3526,9 @@
 
             if (!response.ok) {
                 const errText = await response.text();
+                if (/template\s*id\s*not\s*found/i.test(errText)) {
+                    throw new Error('Template ID "' + emailConfig.templateId + '" not found in EmailJS. Set your EmailJS Template ID to "' + emailConfig.templateId + '" in EmailJS Settings.');
+                }
                 throw new Error(errText || 'Failed to send verification email');
             }
         }
@@ -4019,45 +3997,13 @@
             consumeLaunchIntent();
         }
 
-        let pendingPersistEmail = '';
-        let persistTimerId = null;
-        let cloudSyncTimerId = null;
-
-        function flushUserStateNow() {
-            if (persistTimerId) {
-                clearTimeout(persistTimerId);
-                persistTimerId = null;
-            }
-            const targetEmail = pendingPersistEmail || currentUserEmail;
-            if (!targetEmail) return;
-            pendingPersistEmail = '';
-            try {
-                localStorage.setItem(userRecordsKey(targetEmail), JSON.stringify(records));
-                localStorage.setItem(userEventsKey(targetEmail), JSON.stringify(events));
-                localStorage.setItem(userSettingsKey(targetEmail), JSON.stringify(settings));
-            } catch (_) {}
-        }
-
         function saveUserState() {
             if (!currentUserEmail) return;
-            pendingPersistEmail = currentUserEmail;
-            setPendingCloudSync(currentUserEmail, true);
-
-            if (!persistTimerId) {
-                persistTimerId = setTimeout(flushUserStateNow, 0);
-            }
-            if (cloudSyncTimerId) clearTimeout(cloudSyncTimerId);
-            cloudSyncTimerId = setTimeout(() => {
-                cloudSyncTimerId = null;
-                flushUserStateNow();
-                syncCurrentUserToCloud(false);
-            }, 600);
+            localStorage.setItem(userRecordsKey(currentUserEmail), JSON.stringify(records));
+            localStorage.setItem(userEventsKey(currentUserEmail), JSON.stringify(events));
+            localStorage.setItem(userSettingsKey(currentUserEmail), JSON.stringify(settings));
+            syncCurrentUserToCloud(false);
         }
-
-        window.addEventListener('pagehide', flushUserStateNow);
-        document.addEventListener('visibilitychange', () => {
-            if (document.visibilityState === 'hidden') flushUserStateNow();
-        });
 
         // Text size options (percentage of the 16px browser default)
         const FONT_SIZES = [
@@ -4283,14 +4229,9 @@
             return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
         }
 
-        const ethObjCache = new Map();
-        const ethStrCache = new Map();
-
         function isoToEthiopian(iso) {
-            if (!iso) return null;
-            if (ethObjCache.has(iso)) return ethObjCache.get(iso);
-            const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso);
-            if (!m) { ethObjCache.set(iso, null); return null; }
+            const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso || '');
+            if (!m) return null;
             const gy = +m[1], gm = +m[2], gd = +m[3];
             const a = Math.floor((14 - gm) / 12);
             const y = gy + 4800 - a;
@@ -4300,23 +4241,17 @@
             const cycle = Math.floor(days / 1461);
             const r = days - cycle * 1461;
             const n = (r % 365) + 365 * Math.floor(r / 1460);
-            const res = {
+            return {
                 year: 4 * cycle + Math.floor(r / 365) - Math.floor(r / 1460),
                 month: Math.floor(n / 30) + 1,
                 day: (n % 30) + 1
             };
-            ethObjCache.set(iso, res);
-            return res;
         }
 
         // e.g. "ኅዳር 18, 2019"
         function formatEthiopian(iso) {
-            if (!iso) return '';
-            if (ethStrCache.has(iso)) return ethStrCache.get(iso);
             const e = isoToEthiopian(iso);
-            const s = e ? `${ETH_MONTHS[e.month - 1]} ${e.day}, ${e.year}` : '';
-            ethStrCache.set(iso, s);
-            return s;
+            return e ? `${ETH_MONTHS[e.month - 1]} ${e.day}, ${e.year}` : '';
         }
 
         function formatMoney(val) {
@@ -4327,15 +4262,17 @@
             }) + ' ' + settings.currency;
         }
 
-        const CAT_ICONS = {
-            'Business Profit': `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>`,
-            'Food & Drinks': `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8h1a4 4 0 0 1 0 8h-1"/><path d="M2 8h16v9a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V8z"/><line x1="6" y1="1" x2="6" y2="4"/><line x1="10" y1="1" x2="10" y2="4"/><line x1="14" y1="1" x2="14" y2="4"/></svg>`,
-            'Transport': `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="14" rx="3"/><line x1="3" y1="11" x2="21" y2="11"/><circle cx="7.5" cy="15.5" r="1.5"/><circle cx="16.5" cy="15.5" r="1.5"/></svg>`,
-            '_default': `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/><circle cx="5" cy="12" r="1.5"/></svg>`
-        };
-
         function getCategoryIcon(cat) {
-            return CAT_ICONS[cat] || CAT_ICONS._default;
+            if (cat === 'Business Profit') {
+                return `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>`;
+            }
+            if (cat === 'Food & Drinks') {
+                return `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8h1a4 4 0 0 1 0 8h-1"/><path d="M2 8h16v9a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V8z"/><line x1="6" y1="1" x2="6" y2="4"/><line x1="10" y1="1" x2="10" y2="4"/><line x1="14" y1="1" x2="14" y2="4"/></svg>`;
+            }
+            if (cat === 'Transport') {
+                return `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="14" rx="3"/><line x1="3" y1="11" x2="21" y2="11"/><circle cx="7.5" cy="15.5" r="1.5"/><circle cx="16.5" cy="15.5" r="1.5"/></svg>`;
+            }
+            return `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/><circle cx="5" cy="12" r="1.5"/></svg>`;
         }
 
         function applyTranslations() {
@@ -4381,7 +4318,6 @@
 
         // ---- Tap Income / Expense on the balance card: open Add Record for that type (like the + button) ----
         function hideSmsReviewBanner() {
-            pendingReceiptIso = '';
             const b = document.getElementById('smsReviewBanner');
             const rawBox = document.getElementById('smsRawPreview');
             const linkBtn = document.getElementById('smsOpenLinkBtn');
@@ -4402,229 +4338,111 @@
             el.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openAddRecordFor(type); } });
         });
 
-        const dirtyTabs = { records: true, budget: true, report: true, events: true };
-        const RENDER_CHUNK_SIZE = 60;
-        let recentRenderedCount = 0;
-        let budgetRenderedCount = 0;
-        let budgetFilteredCache = [];
-        let listScrollObserver = null;
-
-        const TRASH_SVG = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>`;
-
-        function buildRecentCardHtml(rec) {
-            const isInc = rec.type === 'income';
-            return `<div class="record-card">
-                <div class="record-left">
-                    <div class="cat-icon-box">${getCategoryIcon(rec.category)}</div>
-                    <div class="record-info">
-                        <div class="record-title">${escapeHtml(rec.category)}</div>
-                        <div class="record-sub">${escapeHtml(rec.note)}</div>
-                    </div>
-                </div>
-                <div class="record-right">
-                    <span class="${isInc ? 'amount-pos' : 'amount-neg'}">${isInc ? '+ ' : '- '}${formatMoney(rec.amount)}</span>
-                    <button class="trash-btn" data-del-rec="${rec.id}" aria-label="Delete this record">${TRASH_SVG}</button>
-                </div>
-            </div>`;
-        }
-
-        function buildBudgetCardHtml(rec) {
-            const isInc = rec.type === 'income';
-            const dateDisplay = settings.ethCal ? (formatEthiopian(rec.isoDate) || rec.ethDate || rec.isoDate) : rec.isoDate;
-            return `<div class="record-card">
-                <div class="record-left">
-                    <div class="cat-icon-box">${getCategoryIcon(rec.category)}</div>
-                    <div class="record-info">
-                        <div class="record-title">${escapeHtml(rec.category)}</div>
-                        <div class="record-sub">${escapeHtml(dateDisplay)} • ${escapeHtml(rec.note)}</div>
-                    </div>
-                </div>
-                <div class="record-right">
-                    <span class="${isInc ? 'amount-pos' : 'amount-neg'}">${isInc ? '+ ' : '- '}${Number(rec.amount).toLocaleString('en-US')} ${settings.currency}</span>
-                    <button class="trash-btn" data-del-rec="${rec.id}" aria-label="Delete">${TRASH_SVG}</button>
-                </div>
-            </div>`;
-        }
-
-        function ensureListObserver() {
-            if (listScrollObserver || typeof IntersectionObserver === 'undefined') return listScrollObserver;
-            listScrollObserver = new IntersectionObserver((entries) => {
-                for (const entry of entries) {
-                    if (!entry.isIntersecting) continue;
-                    const kind = entry.target.dataset.sentinel;
-                    if (kind === 'records' && recentRenderedCount < records.length) {
-                        renderRecordsChunked(false);
-                    } else if (kind === 'budget' && budgetRenderedCount < budgetFilteredCache.length) {
-                        renderBudgetChunked(false);
-                    }
-                }
-            }, { rootMargin: '280px 0px' });
-            return listScrollObserver;
-        }
-
-        function renderRecordsChunked(reset = true) {
-            const recentList = document.getElementById('recentRecordsList');
-            if (!recentList) return;
-            if (records.length === 0) {
-                recentRenderedCount = 0;
-                recentList.innerHTML = `<div class="empty-center" style="min-height: 240px;"><p>No records yet. Tap <strong>+</strong> to add your first income or expense.</p></div>`;
-                return;
-            }
-            if (reset) {
-                recentRenderedCount = 0;
-                recentList.innerHTML = '';
-            } else {
-                const oldSentinel = recentList.querySelector('[data-sentinel="records"]');
-                if (oldSentinel) oldSentinel.remove();
-            }
-            const nextEnd = Math.min(records.length, recentRenderedCount + RENDER_CHUNK_SIZE);
-            let chunkHtml = '';
-            for (let i = recentRenderedCount; i < nextEnd; i++) {
-                chunkHtml += buildRecentCardHtml(records[i]);
-            }
-            recentRenderedCount = nextEnd;
-            if (recentRenderedCount < records.length) {
-                chunkHtml += `<div data-sentinel="records" style="text-align:center;padding:10px 0;"><button type="button" class="secondary-btn" data-more-rec="1" style="padding:8px 16px;font-size:0.82rem;">Show more (${records.length - recentRenderedCount} remaining)</button></div>`;
-            }
-            recentList.insertAdjacentHTML('beforeend', chunkHtml);
-            const sentinel = recentList.querySelector('[data-sentinel="records"]');
-            const obs = ensureListObserver();
-            if (sentinel && obs) obs.observe(sentinel);
-        }
-
-        function renderBudgetChunked(reset = true) {
-            const budgetList = document.getElementById('budgetRecordsList');
-            if (!budgetList) return;
-            if (reset) {
-                budgetFilteredCache = records.filter(r => r.type === budgetSubTab);
-                budgetRenderedCount = 0;
-                budgetList.innerHTML = '';
-            } else {
-                const oldSentinel = budgetList.querySelector('[data-sentinel="budget"]');
-                if (oldSentinel) oldSentinel.remove();
-            }
-            if (budgetFilteredCache.length === 0) {
-                budgetList.innerHTML = `<div class="empty-center" style="min-height: 240px;"><p>No ${budgetSubTab} records found.</p></div>`;
-                return;
-            }
-            const nextEnd = Math.min(budgetFilteredCache.length, budgetRenderedCount + RENDER_CHUNK_SIZE);
-            let chunkHtml = '';
-            for (let i = budgetRenderedCount; i < nextEnd; i++) {
-                chunkHtml += buildBudgetCardHtml(budgetFilteredCache[i]);
-            }
-            budgetRenderedCount = nextEnd;
-            if (budgetRenderedCount < budgetFilteredCache.length) {
-                chunkHtml += `<div data-sentinel="budget" style="text-align:center;padding:10px 0;"><button type="button" class="secondary-btn" data-more-budget="1" style="padding:8px 16px;font-size:0.82rem;">Show more (${budgetFilteredCache.length - budgetRenderedCount} remaining)</button></div>`;
-            }
-            budgetList.insertAdjacentHTML('beforeend', chunkHtml);
-            const sentinel = budgetList.querySelector('[data-sentinel="budget"]');
-            const obs = ensureListObserver();
-            if (sentinel && obs) obs.observe(sentinel);
-        }
-
-        // Single delegated listeners for fast delete & pagination across all record/event lists
-        document.getElementById('recentRecordsList').addEventListener('click', (e) => {
-            const delBtn = e.target.closest('[data-del-rec]');
-            if (delBtn) { deleteRecord(Number(delBtn.dataset.delRec)); return; }
-            if (e.target.closest('[data-more-rec]')) renderRecordsChunked(false);
-        });
-        document.getElementById('budgetRecordsList').addEventListener('click', (e) => {
-            const delBtn = e.target.closest('[data-del-rec]');
-            if (delBtn) { deleteRecord(Number(delBtn.dataset.delRec)); return; }
-            if (e.target.closest('[data-more-budget]')) renderBudgetChunked(false);
-        });
-
-        function updateHeroTotals() {
-            let totalIncome = 0;
-            let totalExpense = 0;
-            for (let i = 0; i < records.length; i++) {
-                const r = records[i];
-                if (r.type === 'income') totalIncome += r.amount;
-                else totalExpense += r.amount;
-            }
-            const netBalance = totalIncome - totalExpense;
-            const balText = formatMoney(netBalance);
-            const incText = formatMoney(totalIncome);
-            const expText = formatMoney(totalExpense);
-
-            document.getElementById('heroBalance').textContent = balText;
-            document.getElementById('heroIncome').textContent = incText;
-            document.getElementById('heroExpense').textContent = expText;
-            publishWidgetSnapshot(balText, incText, expText);
-        }
-
-        function renderActiveTabView() {
-            if (activeTab === 'records') {
-                dirtyTabs.records = false;
-                renderRecordsChunked(true);
-            } else if (activeTab === 'budget') {
-                dirtyTabs.budget = false;
-                renderBudgetChunked(true);
-            } else if (activeTab === 'report') {
-                dirtyTabs.report = false;
-                renderReports();
-            } else if (activeTab === 'events') {
-                dirtyTabs.events = false;
-                renderEvents();
-            }
-        }
-
         function switchTab(tab) {
-            const tabChanged = activeTab !== tab;
             activeTab = tab;
             try { localStorage.setItem(LAST_TAB_KEY, tab); } catch (_) {}
             if (currentUserEmail && history.replaceState) history.replaceState(null, '', '#' + tab);
-            if (tabChanged) {
-                document.querySelectorAll('.view-section').forEach(s => s.classList.remove('active'));
-                document.getElementById('view-' + tab).classList.add('active');
-                document.querySelectorAll('.nav-item').forEach(n => {
-                    n.classList.toggle('active', n.dataset.tab === tab);
-                });
-            }
+            document.querySelectorAll('.view-section').forEach(s => s.classList.remove('active'));
+            document.getElementById('view-' + tab).classList.add('active');
+            document.querySelectorAll('.nav-item').forEach(n => {
+                n.classList.toggle('active', n.dataset.tab === tab);
+            });
             updateHeader();
-            if (dirtyTabs[tab]) {
-                renderActiveTabView();
-            }
+            renderAll();
         }
 
         function renderAll() {
-            dirtyTabs.records = true;
-            dirtyTabs.budget = true;
-            dirtyTabs.report = true;
-            dirtyTabs.events = true;
-            updateHeroTotals();
-            renderActiveTabView();
+            const totalIncome = records.filter(r => r.type === 'income').reduce((s, r) => s + r.amount, 0);
+            const totalExpense = records.filter(r => r.type === 'expense').reduce((s, r) => s + r.amount, 0);
+            const netBalance = totalIncome - totalExpense;
+
+            document.getElementById('heroBalance').textContent = formatMoney(netBalance);
+            document.getElementById('heroIncome').textContent = formatMoney(totalIncome);
+            document.getElementById('heroExpense').textContent = formatMoney(totalExpense);
+            publishWidgetSnapshot(formatMoney(netBalance), formatMoney(totalIncome), formatMoney(totalExpense));
+
+            const recentList = document.getElementById('recentRecordsList');
+            recentList.innerHTML = '';
+            if (records.length === 0) {
+                recentList.innerHTML = `<div class="empty-center" style="min-height: 240px;"><p>No records yet. Tap <strong>+</strong> to add your first income or expense.</p></div>`;
+            } else {
+                records.forEach(rec => {
+                    const isInc = rec.type === 'income';
+                    const card = document.createElement('div');
+                    card.className = 'record-card';
+                    card.innerHTML = `
+                        <div class="record-left">
+                            <div class="cat-icon-box">${getCategoryIcon(rec.category)}</div>
+                            <div class="record-info">
+                                <div class="record-title">${escapeHtml(rec.category)}</div>
+                                <div class="record-sub">${escapeHtml(rec.note)}</div>
+                            </div>
+                        </div>
+                        <div class="record-right">
+                            <span class="${isInc ? 'amount-pos' : 'amount-neg'}">${isInc ? '+ ' : '- '}${formatMoney(rec.amount)}</span>
+                            <button class="trash-btn" onclick="deleteRecord(${rec.id})" aria-label="Delete this record">
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+                            </button>
+                        </div>
+                    `;
+                    recentList.appendChild(card);
+                });
+            }
+
+            const budgetList = document.getElementById('budgetRecordsList');
+            budgetList.innerHTML = '';
+            const filteredBudget = records.filter(r => r.type === budgetSubTab);
+            if (filteredBudget.length === 0) {
+                budgetList.innerHTML = `<div class="empty-center" style="min-height: 240px;"><p>No ${budgetSubTab} records found.</p></div>`;
+            } else {
+                filteredBudget.forEach(rec => {
+                    const isInc = rec.type === 'income';
+                    const dateDisplay = settings.ethCal ? (formatEthiopian(rec.isoDate) || rec.ethDate || rec.isoDate) : rec.isoDate;
+                    const card = document.createElement('div');
+                    card.className = 'record-card';
+                    card.innerHTML = `
+                        <div class="record-left">
+                            <div class="cat-icon-box">${getCategoryIcon(rec.category)}</div>
+                            <div class="record-info">
+                                <div class="record-title">${escapeHtml(rec.category)}</div>
+                                <div class="record-sub">${escapeHtml(dateDisplay)} • ${escapeHtml(rec.note)}</div>
+                            </div>
+                        </div>
+                        <div class="record-right">
+                            <span class="${isInc ? 'amount-pos' : 'amount-neg'}">${isInc ? '+ ' : '- '}${Number(rec.amount).toLocaleString('en-US')} ${settings.currency}</span>
+                            <button class="trash-btn" onclick="deleteRecord(${rec.id})" aria-label="Delete">
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+                            </button>
+                        </div>
+                    `;
+                    budgetList.appendChild(card);
+                });
+            }
+
+            renderReports();
+            renderEvents();
         }
 
         function renderReports() {
-            // Real date windows: daily = today, weekly = last 7 days, monthly = last 30 days, yearly = last 365 days
-            const days = reportPeriod === 'daily' ? 1 : (reportPeriod === 'weekly' ? 7 : (reportPeriod === 'yearly' ? 365 : 30));
-            const from = stmIsoOffset(days - 1);
-            const to = todayIso();
-            const expenses = records.filter(r => r.type === 'expense' && r.isoDate >= from && r.isoDate <= to);
-            const totalSpent = expenses.reduce((sum, r) => sum + r.amount, 0);
+            const isDaily = reportPeriod === 'daily';
+            const mult = isDaily ? 1 : (reportPeriod === 'weekly' ? 0.25 : (reportPeriod === 'yearly' ? 12 : 1));
+            const days = isDaily ? 1 : (reportPeriod === 'weekly' ? 7 : (reportPeriod === 'yearly' ? 365 : 26));
+
+            const allExpenses = records.filter(r => r.type === 'expense');
+            const expenses = isDaily ? allExpenses.filter(r => r.isoDate === todayIso()) : allExpenses;
+            const totalSpent = expenses.reduce((s, r) => s + r.amount, 0) * mult;
             const dailyAvg = totalSpent / days;
 
             document.getElementById('reportTotalSpent').textContent = formatMoney(totalSpent);
             document.getElementById('reportDailyAvg').textContent = formatMoney(dailyAvg);
 
-            // Top spending categories in the period (up to 4) plus "Rest"
-            const byCat = {};
-            expenses.forEach(r => { byCat[r.category] = (byCat[r.category] || 0) + r.amount; });
-            let ranked = Object.keys(byCat).map(c => [c, byCat[c]]).sort((x, y) => y[1] - x[1]);
-            if (ranked.length > 5) {
-                const rest = ranked.slice(4).reduce((sum, x) => sum + x[1], 0);
-                ranked = ranked.slice(0, 4).concat([['Rest', rest]]);
-            }
-            if (!ranked.length) ranked = [['Others', 0], ['Food & Drinks', 0], ['Transport', 0]];
-            const cats = ranked.map(x => x[0]);
-            const totals = ranked.map(x => Math.round(x[1]));
+            const cats = ['Others', 'Food & Drinks', 'Transport'];
+            const totals = cats.map(c =>
+                Math.round(expenses.filter(r => r.category === c).reduce((s, r) => s + r.amount, 0) * mult)
+            );
 
             const barCanvas = document.getElementById('barChartCanvas');
             const ctx = barCanvas.getContext('2d');
-            const pieCanvas = document.getElementById('pieChartCanvas');
-            const pctx = pieCanvas.getContext('2d');
-            if (!ctx || !pctx) return;
             const w = barCanvas.width;
             const h = barCanvas.height;
             ctx.clearRect(0, 0, w, h);
@@ -4651,24 +4469,25 @@
             ctx.setLineDash([]);
 
             const colW = plotW / cats.length;
-            const barW = Math.min(34, colW - 8);
             cats.forEach((cat, idx) => {
                 const barH = (totals[idx] / maxVal) * plotH;
-                const bx = padLeft + idx * colW + (colW - barW) / 2;
+                const bx = padLeft + idx * colW + (colW - 34) / 2;
                 const by = padTop + plotH - barH;
 
                 ctx.fillStyle = '#e2e8f0';
-                ctx.fillRect(bx, by, barW, barH);
+                ctx.fillRect(bx, by, 34, barH);
                 ctx.fillStyle = '#183e8a';
-                ctx.fillRect(bx, by, barW, 3);
+                ctx.fillRect(bx, by, 34, 3);
 
                 ctx.fillStyle = '#4b5563';
-                ctx.fillText(cat.length > 9 ? cat.slice(0, 8) + '..' : cat, bx - 4, h - 14);
+                ctx.fillText(cat.length > 10 ? cat.slice(0, 9) + '..' : cat, bx - 4, h - 14);
             });
 
+            const pieCanvas = document.getElementById('pieChartCanvas');
+            const pctx = pieCanvas.getContext('2d');
             pctx.clearRect(0, 0, 170, 170);
-            const colors = ['#93c5fd', '#a7f3d0', '#fed7aa', '#fbcfe8', '#ddd6fe'];
-            const sum = totals.reduce((p, q) => p + q, 0);
+            const colors = ['#93c5fd', '#a7f3d0', '#fed7aa'];
+            const sum = totals.reduce((a, b) => a + b, 0);
 
             if (sum === 0) {
                 pctx.beginPath();
@@ -4694,7 +4513,7 @@
             cats.forEach((cat, idx) => {
                 const item = document.createElement('div');
                 item.className = 'legend-item';
-                item.innerHTML = `<span class="legend-dot" style="background:${colors[idx]};"></span><span>${totals[idx]} ${escapeHtml(cat)}</span>`;
+                item.innerHTML = `<span class="legend-dot" style="background:${colors[idx]};"></span><span>${totals[idx]} ${cat}</span>`;
                 legend.appendChild(item);
             });
         }
@@ -4731,14 +4550,14 @@
         }
 
         async function deleteRecord(id) {
-            const target = records.find(r => r.id === id);
+            const target = records.find(r => String(r.id) === String(id));
             if (target) {
                 const sign = target.type === 'income' ? '+' : '-';
                 const label = `${target.category} (${sign}${Number(target.amount).toLocaleString('en-US')} ${settings.currency})`;
                 if (!(await askConfirm('Delete this record?', label, 'Delete', true))) return;
             }
             markIdDeleted(currentUserEmail, id);
-            records = records.filter(r => r.id !== id);
+            records = records.filter(r => String(r.id) !== String(id));
             saveUserState();
             renderAll();
             showToast('Record deleted');
@@ -4746,7 +4565,7 @@
 
         function deleteEvent(id) {
             markIdDeleted(currentUserEmail, id);
-            events = events.filter(e => e.id !== id);
+            events = events.filter(e => String(e.id) !== String(id));
             saveUserState();
             renderEvents();
             showToast('Event removed');
@@ -4806,25 +4625,7 @@
 
         document.getElementById('toggleBalanceVis').addEventListener('click', () => {
             hideBalances = !hideBalances;
-            updateHeroTotals();
-            if (activeTab === 'records') {
-                dirtyTabs.records = false;
-                renderRecordsChunked(true);
-            } else {
-                dirtyTabs.records = true;
-            }
-            if (activeTab === 'report') {
-                dirtyTabs.report = false;
-                renderReports();
-            } else {
-                dirtyTabs.report = true;
-            }
-            if (activeTab === 'events') {
-                dirtyTabs.events = false;
-                renderEvents();
-            } else {
-                dirtyTabs.events = true;
-            }
+            renderAll();
         });
 
         document.querySelectorAll('.sub-tab-btn').forEach(btn => {
@@ -4866,10 +4667,11 @@
         document.getElementById('optManualRecord').addEventListener('click', () => {
             document.getElementById('addOptionsModal').classList.remove('open');
             hideSmsReviewBanner();
-            if (activeTab === 'budget') {
-                document.getElementById('recType').value = budgetSubTab;
-                populateRecordCategories(budgetSubTab);
-            }
+            const rf = document.getElementById('recordForm');
+            if (rf) rf.reset();
+            const targetType = (activeTab === 'budget') ? budgetSubTab : 'income';
+            document.getElementById('recType').value = targetType;
+            populateRecordCategories(targetType);
             document.getElementById('recordModal').classList.add('open');
         });
 
@@ -4894,6 +4696,8 @@
 
         document.getElementById('closeRecordModal').addEventListener('click', () => {
             hideSmsReviewBanner();
+            const rf = document.getElementById('recordForm');
+            if (rf) rf.reset();
             document.getElementById('recordModal').classList.remove('open');
         });
 
@@ -5143,11 +4947,10 @@
             const account = (document.getElementById('recAccount') && document.getElementById('recAccount').value) || 'Cash';
             const category = document.getElementById('recCategory').value;
             const rawNote = document.getElementById('recNote').value.trim();
-            const note = rawNote.includes(account) ? rawNote : `${account} • ${rawNote}`;
+            const note = rawNote.toLowerCase().includes(account.toLowerCase()) ? rawNote : `${account} • ${rawNote}`;
             const amount = parseFloat(document.getElementById('recAmount').value);
             if (!rawNote || isNaN(amount) || amount <= 0) return;
 
-            const recIso = pendingReceiptIso || todayIso();
             records.unshift({
                 id: Date.now(),
                 type,
@@ -5155,8 +4958,8 @@
                 category,
                 note,
                 amount,
-                ethDate: formatEthiopian(recIso),
-                isoDate: recIso
+                ethDate: formatEthiopian(todayIso()),
+                isoDate: todayIso()
             });
             saveUserState();
             renderAll();
@@ -5190,7 +4993,7 @@
         function detectSmsAccount(text) {
             const lower = text.toLowerCase();
             const rules = [
-                { account: 'telebirr', strong: [/telebirr\s+balance/i, /using\s+telebirr/i, /^dear\s+[^,\n]+?,?\s+you\s+have\s+(?:received|paid|transferred|sent|bought\s+airtime\s+of)\s+(?:etb|birr)/i, /\be-?money\s+account\b/i, /\btelebirr\b/i], weak: [/\b127\b/] },
+                { account: 'telebirr', strong: [/telebirr\s+balance/i, /using\s+telebirr/i, /^dear\s+[^,\n]+,\s*you\s+have\s+(?:received|paid|transferred)\s+etb/i, /\btelebirr\b/i], weak: [/\b127\b/] },
                 { account: 'CBE Birr', strong: [/cbe\s*birr/i, /cbebirr/i], weak: [] },
                 { account: 'M-PESA', strong: [/m-?pesa/i, /safaricom\s+m-?pesa/i], weak: [] },
                 { account: 'Awash Birr', strong: [/awash\s*birr/i], weak: [] },
@@ -5342,11 +5145,10 @@
 
         function extractSmsNote(text, account, typeLabel) {
             const parts = [];
-            const noteText = text.replace(/thank\s+you[^.\n]*[.!]?/gi, ' ').replace(/https?:\/\/\S+/gi, ' ').replace(/\(?\+?\d[\d*]{5,}\)?/g, ' ');
-            const partyMatch = /(?:from|to|paid\s+to|merchant)\s+([A-Za-z][A-Za-z0-9 .&'-]{2,36}?)(?=\s*(?:\(|\bon\b|\bat\b|\bwith\b|\byour\b|\bref\b|\btxn\b|\btransaction\b|[.,;\n]|$))/i.exec(noteText);
+            const partyMatch = /(?:from|to|paid\s+to|for|merchant)\s+([A-Za-z][A-Za-z0-9 .&'-]{2,36}?)(?=\s*(?:\(|\bon\b|\bat\b|\bwith\b|\byour\b|\bref\b|\btxn\b|\btransaction\b|[.,;\n]|$))/i.exec(text);
             if (partyMatch && partyMatch[1]) {
                 const cleanedParty = partyMatch[1].trim().replace(/\s+/g, ' ');
-                if (!/^(?:etb|birr|your|the|my|account|balance|banking)\b/i.test(cleanedParty)) {
+                if (!/^(?:etb|birr|your|the|account|balance)$/i.test(cleanedParty)) {
                     const prep = /\bfrom\b/i.test(partyMatch[0].slice(0, 6)) ? 'From ' : 'To ';
                     parts.push(prep + cleanedParty);
                 }
@@ -5365,28 +5167,6 @@
             return parts.join(' • ').slice(0, 110);
         }
 
-        // Finds the transaction date in a receipt (dd/mm/yyyy or yyyy-mm-dd). Ignores future, very old and invalid dates.
-        function extractReceiptDate(text) {
-            const toIso = (y, m, d) => {
-                const dt = new Date(y, m - 1, d);
-                if (dt.getFullYear() !== y || dt.getMonth() !== m - 1 || dt.getDate() !== d) return '';
-                return y + '-' + String(m).padStart(2, '0') + '-' + String(d).padStart(2, '0');
-            };
-            let iso = '';
-            let m = /\b(20\d{2})[\/\-.](\d{1,2})[\/\-.](\d{1,2})\b/.exec(text);
-            if (m) iso = toIso(+m[1], +m[2], +m[3]);
-            if (!iso) {
-                m = /\b(\d{1,2})[\/\-.](\d{1,2})[\/\-.](20\d{2})\b/.exec(text);
-                if (m) {
-                    let a = +m[1], b = +m[2];
-                    iso = (b > 12 && a <= 12) ? toIso(+m[3], a, b) : toIso(+m[3], b, a);
-                }
-            }
-            if (!iso) return '';
-            if (iso > todayIso() || iso < stmIsoOffset(1095)) return '';
-            return iso;
-        }
-
         function analyzeSmsReceipt(rawText) {
             const text = normalizeSmsText(rawText);
             const account = detectSmsAccount(text);
@@ -5394,7 +5174,7 @@
             const amount = extractSmsAmount(text);
             const category = detectSmsCategory(text, type);
             const note = extractSmsNote(text, account, label);
-            return { type, label, account, category, note, amount, isoDate: extractReceiptDate(text), rawText: text };
+            return { type, label, account, category, note, amount, rawText: text };
         }
 
         function applyAnalyzedSmsToRecordForm(parsed) {
@@ -5440,8 +5220,6 @@
                     linkBtn.removeAttribute('href');
                 }
             }
-            pendingReceiptIso = /^\d{4}-\d{2}-\d{2}$/.test(parsed.isoDate || '') ? parsed.isoDate : '';
-            if (pendingReceiptIso) sub.textContent += ' \u2022 Dated ' + pendingReceiptIso;
             banner.style.display = 'block';
 
             if (typeof stopQrScanner === 'function') stopQrScanner();
@@ -6383,53 +6161,18 @@
             saveUserState();
         });
 
-        // CSV helpers: proper quoting, and protection against spreadsheet formula injection
-        function csvEscape(v) { return '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"'; }
-        function csvSafeText(v) { const t = String(v == null ? '' : v); return /^[=+\-@\t\r]/.test(t) ? "'" + t : t; }
-        function csvUnsafeText(v) { return String(v == null ? '' : v).replace(/^'(?=[=+\-@\t\r])/, ''); }
-        function recNoteText(r) {
-            const p = (r.account || 'Cash') + ' \u2022 ';
-            const n = String(r.note || '');
-            return n.indexOf(p) === 0 ? n.slice(p.length) : n;
-        }
-        function parseCsvText(text) {
-            const rows = [];
-            let row = [], cell = '', inQ = false;
-            const t = String(text || '').replace(/^\uFEFF/, '');
-            for (let i = 0; i < t.length; i++) {
-                const c = t[i];
-                if (inQ) {
-                    if (c === '"') { if (t[i + 1] === '"') { cell += '"'; i++; } else inQ = false; }
-                    else cell += c;
-                } else if (c === '"') { inQ = true; }
-                else if (c === ',') { row.push(cell); cell = ''; }
-                else if (c === '\n' || c === '\r') {
-                    if (c === '\r' && t[i + 1] === '\n') i++;
-                    row.push(cell); cell = '';
-                    if (row.some(x => x !== '')) rows.push(row);
-                    row = [];
-                } else cell += c;
-            }
-            row.push(cell);
-            if (row.some(x => x !== '')) rows.push(row);
-            return rows;
-        }
-
         function exportCsv() {
-            const rows = [['ID', 'Type', 'Account', 'Category', 'Note', 'Amount', 'EthiopianDate', 'ISODate']];
+            const rows = [['ID', 'Type', 'Category', 'Note', 'Amount', 'EthiopianDate', 'ISODate']];
             records.forEach(r => {
-                rows.push([r.id, r.type, csvSafeText(r.account || 'Cash'), csvSafeText(r.category), csvSafeText(r.note || ''), Number(r.amount).toFixed(2), r.ethDate || formatEthiopian(r.isoDate), r.isoDate]);
+                rows.push([r.id, r.type, `"${r.category}"`, `"${r.note.replace(/"/g, '""')}"`, r.amount, `"${r.ethDate}"`, r.isoDate]);
             });
-            const text = '\uFEFF' + rows.map(r => r.map(csvEscape).join(',')).join('\r\n');
-            const blob = new Blob([text], { type: 'text/csv;charset=utf-8;' });
+            const blob = new Blob([rows.map(r => r.join(',')).join('\n')], { type: 'text/csv;charset=utf-8;' });
             const url = URL.createObjectURL(blob);
             const a = document.createElement('a');
             a.href = url;
             a.download = `ledger-${currentUserEmail}-${todayIso()}.csv`;
-            document.body.appendChild(a);
             a.click();
-            a.remove();
-            setTimeout(() => URL.revokeObjectURL(url), 4000);
+            URL.revokeObjectURL(url);
             showToast('CSV Backup downloaded');
         }
 
@@ -6441,68 +6184,31 @@
         });
 
         document.getElementById('csvFileInput').addEventListener('change', (e) => {
-            const input = e.target;
-            const file = input.files[0];
+            const file = e.target.files[0];
             if (!file) return;
             const reader = new FileReader();
-            reader.onerror = () => { showToast('Could not read this file'); input.value = ''; };
-            reader.onload = async (evt) => {
-                try {
-                    const rows = parseCsvText(evt.target.result);
-                    if (rows.length < 2) { showToast('No records found in this file'); return; }
-                    const header = rows[0].map(h => String(h).trim().toLowerCase());
-                    const col = (name) => header.indexOf(name);
-                    const iType = col('type'), iAmount = col('amount');
-                    if (iType === -1 || iAmount === -1) { showToast('This is not a ledger backup file'); return; }
-                    const iId = col('id'), iAcc = col('account'), iCat = col('category'), iNote = col('note');
-                    const iEth = col('ethiopiandate'), iIso = col('isodate');
-                    const knownAccounts = Array.from(document.getElementById('recAccount').options).map(o => o.value);
-                    const seen = new Set();
-                    const imported = [];
-                    rows.slice(1).forEach((r, i) => {
-                        const amount = parseFloat(String(r[iAmount] || '').replace(/,/g, ''));
-                        const type = String(r[iType] || '').trim().toLowerCase();
-                        if (!(amount > 0) || (type !== 'income' && type !== 'expense')) return;
-                        const note = csvUnsafeText(iNote > -1 ? r[iNote] : '');
-                        let account = csvUnsafeText(iAcc > -1 ? r[iAcc] : '');
-                        if (!account) {
-                            const m = knownAccounts.find(a => note.indexOf(a + ' \u2022 ') === 0);
-                            account = m || 'Cash';
-                        }
-                        const isoRaw = String(iIso > -1 ? r[iIso] : '').trim();
-                        const iso = /^\d{4}-\d{2}-\d{2}$/.test(isoRaw) ? isoRaw : todayIso();
-                        let id = Number(iId > -1 ? r[iId] : NaN);
-                        if (!Number.isFinite(id) || seen.has(id)) id = Date.now() + i;
-                        while (seen.has(id)) id++;
-                        seen.add(id);
+            reader.onload = (evt) => {
+                const lines = evt.target.result.split(/\r?\n/).slice(1).filter(Boolean);
+                const imported = [];
+                lines.forEach((line, i) => {
+                    const parts = line.split(',');
+                    if (parts.length >= 5) {
                         imported.push({
-                            id: id,
-                            type: type,
-                            account: account,
-                            category: csvUnsafeText(iCat > -1 ? r[iCat] : '') || (type === 'income' ? 'Other' : 'Others'),
-                            note: note,
-                            amount: amount,
-                            ethDate: (iEth > -1 && String(r[iEth] || '').trim()) || formatEthiopian(iso),
-                            isoDate: iso
+                            id: Date.now() + i,
+                            type: parts[1].trim() === 'income' ? 'income' : 'expense',
+                            category: parts[2].replace(/^"|"$/g, ''),
+                            note: parts[3].replace(/^"|"$/g, ''),
+                            amount: parseFloat(parts[4]) || 0,
+                            ethDate: (parts[5] || formatEthiopian(todayIso())).replace(/^"|"$/g, ''),
+                            isoDate: (parts[6] || todayIso()).trim()
                         });
-                    });
-                    if (!imported.length) { showToast('No valid records found in this file'); return; }
-                    const ok = await askConfirm('Restore backup?',
-                        'Replace your current ' + records.length + ' record' + (records.length === 1 ? '' : 's') + ' with the ' + imported.length + ' record' + (imported.length === 1 ? '' : 's') + ' from this file?',
-                        'Restore', true);
-                    if (!ok) return;
-                    // Keep cloud sync consistent: records dropped by the restore count as deleted, restored ones are alive again
-                    const keepIds = new Set(imported.map(r => String(r.id)));
-                    records.forEach(r => { if (!keepIds.has(String(r.id))) markIdDeleted(currentUserEmail, r.id); });
-                    const dead = getDeletedIdsSet(currentUserEmail);
-                    keepIds.forEach(id => dead.delete(id));
-                    try { localStorage.setItem(deletedIdsKey(currentUserEmail), JSON.stringify(Array.from(dead).slice(-5000))); } catch (_) {}
+                    }
+                });
+                if (imported.length > 0) {
                     records = imported;
                     saveUserState();
                     renderAll();
-                    showToast('Restored ' + imported.length + ' records');
-                } finally {
-                    input.value = '';
+                    showToast(`Restored ${imported.length} records`);
                 }
             };
             reader.readAsText(file);
@@ -6929,8 +6635,8 @@
             const u = usersDb[currentUserEmail] || {};
             const rows = [
                 ['Bookkeeping Ledger - Statement'],
-                ['Account holder', csvSafeText(u.name || currentUserEmail)],
-                ['Email', csvSafeText(currentUserEmail)],
+                ['Account holder', u.name || currentUserEmail],
+                ['Email', currentUserEmail],
                 ['Period', stmPeriodText(st)],
                 ['Filters', stmFilterText(st)],
                 ['Currency', settings.currency],
@@ -6942,7 +6648,7 @@
             list.forEach(r => {
                 const signed = r.type === 'income' ? Number(r.amount) : -Number(r.amount);
                 bal += signed;
-                rows.push([r.isoDate, formatEthiopian(r.isoDate) || r.ethDate || '', r.type === 'income' ? 'Income' : 'Expense', csvSafeText(r.account || 'Cash'), csvSafeText(r.category), csvSafeText(recNoteText(r)), signed.toFixed(2), bal.toFixed(2)]);
+                rows.push([r.isoDate, formatEthiopian(r.isoDate) || r.ethDate || '', r.type === 'income' ? 'Income' : 'Expense', r.account || 'Cash', r.category, r.note || '', signed.toFixed(2), bal.toFixed(2)]);
             });
             rows.push([], ['Total income', t.inc.toFixed(2)], ['Total expense', t.exp.toFixed(2)], ['Net balance', t.net.toFixed(2)], ['Records', list.length]);
             return '\uFEFF' + rows.map(r => r.map(stmCsvCell).join(',')).join('\r\n');
@@ -6973,7 +6679,7 @@
             const rowsHtml = list.map(r => {
                 const signed = r.type === 'income' ? Number(r.amount) : -Number(r.amount);
                 bal += signed;
-                return `<tr><td>${escapeHtml(stmDateText(r))}</td><td>${r.type === 'income' ? 'Income' : 'Expense'}</td><td>${escapeHtml(r.account || 'Cash')}</td><td>${escapeHtml(r.category)}</td><td>${escapeHtml(recNoteText(r))}</td><td class="n ${signed >= 0 ? 'g' : 'r'}">${signed >= 0 ? '+' : '-'}${stmMoney(Math.abs(signed))}</td><td class="n">${stmMoney(bal)}</td></tr>`;
+                return `<tr><td>${escapeHtml(stmDateText(r))}</td><td>${r.type === 'income' ? 'Income' : 'Expense'}</td><td>${escapeHtml(r.account || 'Cash')}</td><td>${escapeHtml(r.category)}</td><td>${escapeHtml(r.note || '')}</td><td class="n ${signed >= 0 ? 'g' : 'r'}">${signed >= 0 ? '+' : '-'}${stmMoney(Math.abs(signed))}</td><td class="n">${stmMoney(bal)}</td></tr>`;
             }).join('');
             return `<!doctype html><html><head><meta charset="utf-8"><title>Statement</title><style>
                 body{font-family:Arial,Helvetica,sans-serif;color:#111;margin:24px;font-size:12px}
@@ -7109,7 +6815,7 @@
             const shown = list.slice().reverse().slice(0, 100);
             box.innerHTML = shown.map(r => {
                 const inc = r.type === 'income';
-                const sub = [stmDateText(r), r.account || 'Cash', recNoteText(r)].filter(Boolean).map(escapeHtml).join(' \u2022 ');
+                const sub = [stmDateText(r), r.account || 'Cash', r.note].filter(Boolean).map(escapeHtml).join(' \u2022 ');
                 return `<div class="stm-row"><div><div class="t">${escapeHtml(r.category)}</div><div class="s">${sub}</div></div><div class="a ${inc ? 'amount-pos' : 'amount-neg'}">${inc ? '+' : '-'}${stmMoney(r.amount)}</div></div>`;
             }).join('') + (list.length > shown.length ? `<div class="stm-empty">Showing latest ${shown.length} of ${list.length}. The download includes all ${list.length}.</div>` : '');
         }
