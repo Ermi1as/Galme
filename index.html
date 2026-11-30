@@ -2380,14 +2380,11 @@
                     </label>
                 </div>
                 <div class="settings-row" id="pushRow">
-                    <div class="settings-left" style="min-width:0; flex:1;">
+                    <div class="settings-left">
                         <div class="settings-icon">
                             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
                         </div>
-                        <div style="display:flex; flex-direction:column; min-width:0;">
-                            <span class="settings-name" data-i18n="pushNotifications">Push Notifications</span>
-                            <span id="pushStatusSub" style="font-size:0.74rem; color:var(--text-muted); line-height:1.25;">Off</span>
-                        </div>
+                        <span class="settings-name" data-i18n="pushNotifications">Notifications</span>
                     </div>
                     <label class="switch">
                         <input type="checkbox" id="pushToggle">
@@ -4143,7 +4140,7 @@
                 currency: 'Currency',
                 preferences: 'PREFERENCES',
                 ethiopianCalendar: 'Use Ethiopian Calendar',
-                pushNotifications: 'Push Notifications',
+                pushNotifications: 'Notifications',
                 dataManagement: 'DATA MANAGEMENT',
                 backupCsv: 'Backup Data (.csv)',
                 restoreCsv: 'Restore Data (.csv)',
@@ -4180,7 +4177,7 @@
                 currency: 'Maallaqa',
                 preferences: 'FILANNOO',
                 ethiopianCalendar: 'Kaalaandarii Itiyoophiyaa Fayyadami',
-                pushNotifications: 'Beeksisa Push',
+                pushNotifications: 'Beeksisa',
                 dataManagement: 'MARII\'ATA DAATAA',
                 backupCsv: 'Daataa Kuusi (.csv)',
                 restoreCsv: 'Daataa Deebisi (.csv)',
@@ -4217,7 +4214,7 @@
                 currency: 'ገንዘብ',
                 preferences: 'ምርጫዎች',
                 ethiopianCalendar: 'የኢትዮጵያ ቀን መቁጠሪያ ተጠቀም',
-                pushNotifications: 'የግፋ ማሳወቂያዎች',
+                pushNotifications: 'ማሳወቂያዎች',
                 dataManagement: 'የውሂብ አስተዳደር',
                 backupCsv: 'ውሂብ ምትኬ (.csv)',
                 restoreCsv: 'ውሂብ መልስ (.csv)',
@@ -4254,7 +4251,7 @@
                 currency: 'ገንዘብ',
                 preferences: 'ምርጫታት',
                 ethiopianCalendar: 'ናይ ኢትዮጵያ ካላንደር ተጠቐም',
-                pushNotifications: 'ናይ ፑሽ መፍለጢታት',
+                pushNotifications: 'መፍለጢታት',
                 dataManagement: 'ምምሕዳር ዳታ',
                 backupCsv: 'ዳታ ኣቐምጥ (.csv)',
                 restoreCsv: 'ዳታ መልስ (.csv)',
@@ -4291,7 +4288,7 @@
                 currency: 'Lacag',
                 preferences: 'DOORASHOOYIN',
                 ethiopianCalendar: 'Isticmaal Kalandarka Itoobiya',
-                pushNotifications: 'Ogeysiisyada Push',
+                pushNotifications: 'Ogeysiisyada',
                 dataManagement: 'MANAAJINTA DATA',
                 backupCsv: 'Kaydi Data (.csv)',
                 restoreCsv: 'Soo Celi Data (.csv)',
@@ -5054,6 +5051,7 @@
             hideSmsReviewBanner();
             document.getElementById('recordModal').classList.remove('open');
             showToast('Record saved');
+            if (type === 'expense') checkBalanceAlertNotification();
         });
 
         // ==========================================
@@ -6154,12 +6152,15 @@
             const title = document.getElementById('evtTitle').value.trim();
             const amount = parseFloat(document.getElementById('evtAmount').value) || 0;
             const date = document.getElementById('evtDate').value;
-            events.unshift({ id: Date.now(), title, amount, date });
+            const newEvt = { id: Date.now(), title, amount, date };
+            events.unshift(newEvt);
             saveUserState();
             renderEvents();
             e.target.reset();
             document.getElementById('eventModal').classList.remove('open');
             showToast('Event created');
+            announceNewEventNotification(newEvt);
+            checkUpcomingEventNotifications();
         });
 
         // Settings Controls
@@ -6259,6 +6260,7 @@
             a.download = `ledger-${currentUserEmail}-${todayIso()}.csv`;
             a.click();
             URL.revokeObjectURL(url);
+            try { localStorage.setItem('galmee_last_csv_backup_' + (currentUserEmail || ''), String(Date.now())); } catch (_) {}
             showToast('CSV Backup downloaded');
         }
 
@@ -6483,6 +6485,7 @@
         document.addEventListener('visibilitychange', () => {
             if (document.visibilityState === 'visible') {
                 runAutomaticSync({ forcePull: true, notifyOnError: false });
+                if (typeof runNotificationChecks === 'function') runNotificationChecks();
             }
         });
 
@@ -6951,9 +6954,9 @@
         document.getElementById('stmCsv').addEventListener('click', () => stmDownloadCsv(stm));
         document.getElementById('stmPdf').addEventListener('click', () => stmPrint(stm));
 
-        // ---- Check for updates: compares builds, shows what's new, then refreshes the whole app ----
+        // ---- Check for updates: silently refreshes caches & service worker, then shows Updated ----
         // Keep APP_BUILD equal to the version number in CACHE_NAME inside sw.js
-        const APP_BUILD = 'v90';
+        const APP_BUILD = 'v93';
         function buildNum(v) { return parseInt(String(v || '').replace(/\D/g, ''), 10) || 0; }
         (function () { const el = document.getElementById('appVersionLabel'); if (el) el.textContent = APP_BUILD; })();
 
@@ -6970,9 +6973,9 @@
             } catch (_) { return ''; }
         }
 
-        // Remove the app's stored files and service worker, then load everything fresh from the server
-        async function hardRefreshApp(newVersion) {
-            showToast('Updating\u2026');
+        // Silently clear old service worker & caches and reload fresh from the server
+        async function hardRefreshApp(newVersion, silent = false) {
+            if (!silent) showToast('Updating\u2026');
             try {
                 const probe = await fetch('./index.html?_u=' + Date.now(), { cache: 'no-store' });
                 if (!probe.ok) throw new Error('server');
@@ -6997,7 +7000,6 @@
         async function checkForUpdates() {
             if (updateBusy) return;
             updateBusy = true;
-            showToast('Checking for updates\u2026');
             try {
                 let remote = null;
                 try {
@@ -7008,21 +7010,15 @@
                 } catch (_) { showToast('Could not reach the server. Check your internet.'); return; }
                 if (!remote) { showToast('Could not read the latest version.'); return; }
 
-                // No questions asked: refresh the whole app right away
-                if (buildNum(remote) > buildNum(APP_BUILD)) {
-                    showToast('Updating ' + APP_BUILD + ' \u2192 ' + remote + '\u2026');
-                } else {
-                    showToast('Already latest (' + APP_BUILD + '). Refreshing\u2026');
-                }
-                await new Promise(r => setTimeout(r, 900));
-                await hardRefreshApp(remote);
+                // Silently refresh the whole app right away without "Refreshing" toast
+                await hardRefreshApp(remote, true);
             } finally {
                 updateBusy = false;
             }
         }
         document.getElementById('checkUpdateRow').addEventListener('click', checkForUpdates);
 
-        // After an update/refresh: tidy the address bar and show what changed
+        // After an update: tidy the address bar and show Updated on screen
         (function afterUpdate() {
             try { if (/[?&]_u=/.test(location.search)) history.replaceState(null, '', location.pathname + location.hash); } catch (_) {}
             let info = null;
@@ -7030,11 +7026,14 @@
             if (!info) return;
             try { localStorage.removeItem('galmee_just_updated'); } catch (_) {}
             setTimeout(async () => {
-                if (info.from === APP_BUILD) { showToast('App refreshed (' + APP_BUILD + ')'); return; }
+                if (info.from === APP_BUILD) {
+                    showToast('Updated (' + APP_BUILD + ')');
+                    return;
+                }
                 const notes = await loadChangeNotes(info.from, APP_BUILD);
                 askConfirm('Updated to ' + APP_BUILD,
-                    notes ? "What's new:\n\n" + notes : 'The app was reloaded with the latest files.', 'OK', false, true);
-            }, 1200);
+                    notes ? "What's new:\n\n" + notes : 'Updated to the latest version.', 'OK', false, true);
+            }, 900);
         })();
 
         // ---- Share this app (APK file when possible, otherwise the link) ----
@@ -7090,21 +7089,60 @@
             if (!win) window.location.href = gmailUrl;
         });
 
-        // ---- Push notifications (Web Push + Service Worker + Android APK/WebView fallback) ----
+        // ---- Unified Notifications System (Events, Announcements, Reminders & Alerts) ----
         function urlB64ToUint8Array(b64) {
             const pad = '='.repeat((4 - b64.length % 4) % 4);
             const raw = atob((b64 + pad).replace(/-/g, '+').replace(/_/g, '/'));
             return Uint8Array.from(raw, c => c.charCodeAt(0));
         }
 
-        async function sendLocalAppNotification(title, body, tag) {
-            const notifTitle = title || 'Bookkeeping Ledger';
+        function syncNativeNotificationBridges(enabled) {
+            try {
+                if (window.OneSignal && typeof window.OneSignal.setSubscription === 'function') {
+                    window.OneSignal.setSubscription(Boolean(enabled));
+                }
+                if (window.OneSignal && window.OneSignal.User && window.OneSignal.User.PushSubscription) {
+                    if (enabled && typeof window.OneSignal.User.PushSubscription.optIn === 'function') {
+                        window.OneSignal.User.PushSubscription.optIn();
+                    } else if (!enabled && typeof window.OneSignal.User.PushSubscription.optOut === 'function') {
+                        window.OneSignal.User.PushSubscription.optOut();
+                    }
+                }
+            } catch (_) {}
+            try {
+                if (window.Android && typeof window.Android.setNotificationsEnabled === 'function') {
+                    window.Android.setNotificationsEnabled(Boolean(enabled));
+                }
+                if (window.AndroidInterface && typeof window.AndroidInterface.setNotificationsEnabled === 'function') {
+                    window.AndroidInterface.setNotificationsEnabled(Boolean(enabled));
+                }
+            } catch (_) {}
+        }
+
+        async function sendLocalAppNotification(title, body, tag, url) {
+            const notifTitle = title || 'BK Ledger';
+            const notifBody = body || '';
             const opts = {
-                body: body || '',
+                body: notifBody,
                 icon: './icon-192.png',
                 badge: './icon-192.png',
-                tag: tag || 'galmee-alert'
+                tag: tag || 'galmee-alert',
+                data: { url: url || './index.html' }
             };
+
+            // 1. Native Android WebView bridge if present
+            try {
+                if (window.Android && typeof window.Android.showNotification === 'function') {
+                    window.Android.showNotification(notifTitle, notifBody);
+                    return true;
+                }
+                if (window.AndroidInterface && typeof window.AndroidInterface.showNotification === 'function') {
+                    window.AndroidInterface.showNotification(notifTitle, notifBody);
+                    return true;
+                }
+            } catch (_) {}
+
+            // 2. Service Worker notification (PWA / TWA / modern Android WebView)
             try {
                 if ('serviceWorker' in navigator) {
                     const reg = await navigator.serviceWorker.getRegistration();
@@ -7114,34 +7152,62 @@
                     }
                 }
             } catch (_) {}
+
+            // 3. Standard Web Notification API
             try {
                 if ('Notification' in window && Notification.permission === 'granted') {
                     new Notification(notifTitle, opts);
                     return true;
                 }
             } catch (_) {}
+
             return false;
+        }
+
+        function announceNewEventNotification(ev) {
+            if (!settings.pushEnabled || !ev) return;
+            const dateText = ev.date
+                ? (settings.ethCal ? (formatEthiopian(ev.date) || ev.date) : ev.date)
+                : '';
+            const amtText = Number(ev.amount) > 0
+                ? ` • ${Number(ev.amount).toLocaleString('en-US')} ${settings.currency}`
+                : '';
+            const details = [ev.title, dateText].filter(Boolean).join(' • ') + amtText;
+            sendLocalAppNotification(
+                'Event Announcement',
+                details,
+                'galmee-event-new-' + ev.id,
+                './index.html#events'
+            );
         }
 
         function checkUpcomingEventNotifications() {
             if (!settings.pushEnabled || !Array.isArray(events) || !events.length) return;
             const today = todayIso();
-            const dTomorrow = new Date(today + 'T00:00:00');
-            dTomorrow.setDate(dTomorrow.getDate() + 1);
-            const tomorrow = dTomorrow.getFullYear() + '-' + String(dTomorrow.getMonth() + 1).padStart(2, '0') + '-' + String(dTomorrow.getDate()).padStart(2, '0');
+            const addDaysIso = (baseIso, offset) => {
+                const d = new Date(baseIso + 'T00:00:00');
+                d.setDate(d.getDate() + offset);
+                return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+            };
+            const tomorrow = addDaysIso(today, 1);
+            const inThreeDays = addDaysIso(today, 3);
             const notifLogKey = 'galmee_notified_events_' + today;
             let notified = {};
             try { notified = JSON.parse(localStorage.getItem(notifLogKey) || '{}'); } catch (_) {}
             let changed = false;
             events.forEach(ev => {
                 if (!ev || !ev.id || notified[ev.id]) return;
-                if (ev.date === today || ev.date === tomorrow) {
-                    const whenLabel = ev.date === today ? 'Today' : 'Tomorrow';
+                let whenLabel = '';
+                if (ev.date === today) whenLabel = 'Today';
+                else if (ev.date === tomorrow) whenLabel = 'Tomorrow';
+                else if (ev.date === inThreeDays) whenLabel = 'In 3 Days';
+                if (whenLabel) {
                     const amtLabel = Number(ev.amount) > 0 ? ` (${Number(ev.amount).toLocaleString('en-US')} ${settings.currency})` : '';
                     sendLocalAppNotification(
                         `Event Reminder (${whenLabel})`,
                         `${ev.title}${amtLabel}`,
-                        'galmee-event-' + ev.id
+                        'galmee-event-' + ev.id,
+                        './index.html#events'
                     );
                     notified[ev.id] = true;
                     changed = true;
@@ -7152,24 +7218,103 @@
             }
         }
 
+        async function checkAnnouncementNotifications() {
+            if (!settings.pushEnabled) return;
+            try {
+                const res = await fetch('./changelog.json?_u=' + Date.now(), { cache: 'no-store' });
+                if (!res.ok) return;
+                const log = await res.json();
+                const versions = Object.keys(log || {}).sort((a, b) => buildNum(b) - buildNum(a));
+                if (!versions.length) return;
+                const latest = versions[0];
+                const seenKey = 'galmee_announced_version';
+                const lastAnnounced = localStorage.getItem(seenKey) || '';
+                if (lastAnnounced === latest) return;
+                localStorage.setItem(seenKey, latest);
+                const notes = Array.isArray(log[latest]) && log[latest].length ? log[latest][0] : 'New features and improvements are live.';
+                await sendLocalAppNotification(
+                    `BK Ledger Announcement (${latest})`,
+                    notes,
+                    'galmee-announcement-' + latest,
+                    './index.html#settings'
+                );
+            } catch (_) {}
+        }
+
+        function checkDailyReminderNotification() {
+            if (!settings.pushEnabled || !currentUserEmail) return;
+            const now = new Date();
+            if (now.getHours() < 18) return; // Evening daily check-in after 6:00 PM
+            const today = todayIso();
+            const dailyKey = 'galmee_daily_reminded_' + currentUserEmail + '_' + today;
+            if (localStorage.getItem(dailyKey)) return;
+            const hasTodayRecord = Array.isArray(records) && records.some(r => r && r.isoDate === today);
+            if (hasTodayRecord) return;
+            try { localStorage.setItem(dailyKey, '1'); } catch (_) {}
+            sendLocalAppNotification(
+                'Daily Bookkeeping Reminder',
+                'No transactions logged today yet. Tap to record your income or expenses.',
+                'galmee-daily-' + today,
+                './index.html#records'
+            );
+        }
+
+        function checkBalanceAlertNotification() {
+            if (!settings.pushEnabled || !currentUserEmail || !Array.isArray(records) || !records.length) return;
+            let inc = 0, exp = 0;
+            records.forEach(r => {
+                if (!r) return;
+                if (r.type === 'income') inc += Number(r.amount) || 0;
+                else exp += Number(r.amount) || 0;
+            });
+            const net = inc - exp;
+            if (net >= 0) return;
+            const today = todayIso();
+            const balKey = 'galmee_neg_bal_alert_' + currentUserEmail + '_' + today;
+            if (localStorage.getItem(balKey)) return;
+            try { localStorage.setItem(balKey, '1'); } catch (_) {}
+            sendLocalAppNotification(
+                'Balance Alert',
+                `Expenses exceed income. Current balance: ${formatMoney(net)}`,
+                'galmee-balance-' + today,
+                './index.html#budget'
+            );
+        }
+
+        function checkBackupReminderNotification() {
+            if (!settings.pushEnabled || !currentUserEmail || !Array.isArray(records) || records.length < 5) return;
+            const now = Date.now();
+            const sevenDaysMs = 7 * 24 * 60 * 60 * 1000;
+            const lastBackup = Number(localStorage.getItem('galmee_last_csv_backup_' + currentUserEmail) || 0);
+            const lastReminded = Number(localStorage.getItem('galmee_backup_reminded_' + currentUserEmail) || 0);
+            if ((now - lastBackup) > sevenDaysMs && (now - lastReminded) > sevenDaysMs) {
+                try { localStorage.setItem('galmee_backup_reminded_' + currentUserEmail, String(now)); } catch (_) {}
+                sendLocalAppNotification(
+                    'Weekly Backup Reminder',
+                    'Keep your ledger safe—export a .csv backup in Settings.',
+                    'galmee-backup-reminder',
+                    './index.html#settings'
+                );
+            }
+        }
+
+        function runNotificationChecks() {
+            if (!settings.pushEnabled) return;
+            checkUpcomingEventNotifications();
+            checkAnnouncementNotifications();
+            checkDailyReminderNotification();
+            checkBackupReminderNotification();
+        }
+
         function syncPushToggle() {
             const t = document.getElementById('pushToggle');
-            const subEl = document.getElementById('pushStatusSub');
             if (!t) return;
             const hasNotifApi = 'Notification' in window;
             const denied = hasNotifApi && Notification.permission === 'denied';
             const isOn = Boolean(settings.pushEnabled) && !denied;
             t.checked = isOn;
-            if (subEl) {
-                if (denied) {
-                    subEl.textContent = 'Blocked in browser/device settings';
-                } else if (isOn) {
-                    subEl.textContent = settings.pushSubscription ? 'Active (Web Push & Reminders)' : 'Active (Alerts & Reminders)';
-                } else {
-                    subEl.textContent = 'Daily reminders & event alerts';
-                }
-            }
-            if (isOn) checkUpcomingEventNotifications();
+            syncNativeNotificationBridges(isOn);
+            if (isOn) runNotificationChecks();
         }
 
         async function enablePush() {
@@ -7207,11 +7352,12 @@
             syncPushToggle();
 
             await sendLocalAppNotification(
-                'Bookkeeping Ledger',
-                'Push notifications enabled for reminders and alerts.',
-                'galmee-push-enabled'
+                'BK Ledger',
+                'Notifications enabled for events, announcements & reminders.',
+                'galmee-notif-enabled',
+                './index.html'
             );
-            showToast('Push notifications enabled');
+            showToast('Notifications enabled');
             return true;
         }
 
@@ -7227,7 +7373,7 @@
             delete settings.pushSubscription;
             saveUserState();
             syncPushToggle();
-            showToast('Push notifications turned off');
+            showToast('Notifications turned off');
         }
 
         document.getElementById('pushToggle').addEventListener('change', async (e) => {
