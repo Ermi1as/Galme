@@ -5025,7 +5025,7 @@
             });
         }
 
-        // ---- Receipt & Record Duplicate Prevention ("its already saved") ----
+        // ---- Receipt & Record Duplicate Prevention ----
         let activeReceiptFingerprint = '';
 
         function normalizeReceiptFingerprintText(raw) {
@@ -5148,7 +5148,7 @@
                 if (recTypeSelectEl) populateRecordCategories(recTypeSelectEl.value);
                 hideSmsReviewBanner();
                 document.getElementById('recordModal').classList.remove('open');
-                showToast('its already saved');
+                showToast('This receipt is already saved.');
                 return;
             }
 
@@ -5434,7 +5434,7 @@
                 document.getElementById('smsPasteModal').classList.remove('open');
                 document.getElementById('recordModal').classList.remove('open');
                 hideSmsReviewBanner();
-                showToast('its already saved');
+                showToast('This receipt is already saved.');
                 return;
             }
             rawBox.textContent = parsed.rawText || '';
@@ -7119,7 +7119,7 @@
 
         // ---- Check for updates: silently refreshes caches & service worker, then shows Updated ----
         // Keep APP_BUILD equal to the version number in CACHE_NAME inside sw.js
-        const APP_BUILD = 'v94';
+        const APP_BUILD = 'v95';
         function buildNum(v) { return parseInt(String(v || '').replace(/\D/g, ''), 10) || 0; }
         (function () { const el = document.getElementById('appVersionLabel'); if (el) el.textContent = APP_BUILD; })();
 
