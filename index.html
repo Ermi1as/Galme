@@ -2999,16 +2999,24 @@
 
         // Default Pre-Configured EmailJS keys (users can replace with their own in Settings)
         const DEFAULT_EMAILJS_CFG = {
-            serviceId: 'service_i2gejfk',
+            serviceId: 'service_44bl0ou',
             templateId: 'template_okbudhx',
             publicKey: 'N6MGaCfwC5sZuPc7x',
             privateKey: 'FPOwSdssLbQBvJOozl7as'
         };
         let savedEmailCfg = JSON.parse(localStorage.getItem(EMAILJS_CFG_KEY)) || {};
         const LEGACY_EMAILJS_PUBLIC_KEYS = ['E_sobve1DGn4MsVbQ', 'KSdYRcntF_8-jDjs_'];
+        let emailCfgMigrated = false;
         if (!savedEmailCfg.publicKey || LEGACY_EMAILJS_PUBLIC_KEYS.includes(savedEmailCfg.publicKey)) {
             savedEmailCfg.publicKey = DEFAULT_EMAILJS_CFG.publicKey;
             savedEmailCfg.privateKey = DEFAULT_EMAILJS_CFG.privateKey;
+            emailCfgMigrated = true;
+        }
+        if (!savedEmailCfg.serviceId || savedEmailCfg.serviceId === 'service_i2gejfk') {
+            savedEmailCfg.serviceId = DEFAULT_EMAILJS_CFG.serviceId;
+            emailCfgMigrated = true;
+        }
+        if (emailCfgMigrated) {
             localStorage.setItem(EMAILJS_CFG_KEY, JSON.stringify(savedEmailCfg));
         }
         let emailConfig = {
@@ -6853,7 +6861,7 @@
 
         // ---- Check for updates: compares builds, shows what's new, then refreshes the whole app ----
         // Keep APP_BUILD equal to the version number in CACHE_NAME inside sw.js
-        const APP_BUILD = 'v84';
+        const APP_BUILD = 'v85';
         function buildNum(v) { return parseInt(String(v || '').replace(/\D/g, ''), 10) || 0; }
         (function () { const el = document.getElementById('appVersionLabel'); if (el) el.textContent = APP_BUILD; })();
 
