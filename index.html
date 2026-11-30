@@ -2380,16 +2380,22 @@
                     </label>
                 </div>
                 <div class="settings-row" id="pushRow">
-                    <div class="settings-left">
+                    <div class="settings-left" style="min-width:0; flex:1;">
                         <div class="settings-icon">
                             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
                         </div>
-                        <span class="settings-name">Push Notifications</span>
+                        <div style="display:flex; flex-direction:column; min-width:0;">
+                            <span class="settings-name" data-i18n="pushNotifications">Push Notifications</span>
+                            <span id="pushStatusSub" style="font-size:0.74rem; color:var(--text-muted); line-height:1.25;">Off</span>
+                        </div>
                     </div>
-                    <label class="switch">
-                        <input type="checkbox" id="pushToggle">
-                        <span class="slider"></span>
-                    </label>
+                    <div style="display:flex; align-items:center; gap:8px; flex-shrink:0;">
+                        <button type="button" id="testPushBtn" style="display:none; padding:5px 10px; border-radius:8px; border:1px solid var(--border); background:var(--icon-box-bg); color:var(--icon-color); font-size:0.74rem; font-weight:700; cursor:pointer;">Test</button>
+                        <label class="switch">
+                            <input type="checkbox" id="pushToggle">
+                            <span class="slider"></span>
+                        </label>
+                    </div>
                 </div>
             </div>
 
@@ -3092,6 +3098,7 @@
 
         let CLOUD_SYNC_CFG = loadCloudConfig();
         let syncInFlight = false;
+        let syncQueued = false;
         let lastSyncTimestamp = 0;
 
         function pendingSyncKey(email) {
@@ -3102,12 +3109,46 @@
             return `galmee_deleted_ids_${(email || '').trim().toLowerCase()}`;
         }
 
+        // Permanent purge signatures for the 5 recurring legacy test records
+        const PURGED_LEGACY_SIGNATURES = [
+            { type: 'expense', category: 'food & drinks', note: 'cbe • i have eaten food for lunch', amount: 2000 },
+            { type: 'expense', category: 'food & drinks', note: 'dashen bank • payments', amount: 2000 },
+            { type: 'income', category: 'salary', note: 'cash • 500', amount: 8999 },
+            { type: 'income', category: 'salary', note: 'cbe • copy', amount: 500 },
+            { type: 'income', category: 'transport', note: 'copy', amount: 2000 }
+        ];
+
+        function isPurgedLegacyRecord(item) {
+            if (!item || typeof item !== 'object') return false;
+            const t = String(item.type || '').trim().toLowerCase();
+            const c = String(item.category || '').trim().toLowerCase();
+            const n = String(item.note || '').trim().toLowerCase();
+            const a = Number(item.amount);
+            return PURGED_LEGACY_SIGNATURES.some(sig =>
+                sig.type === t && sig.category === c && sig.note === n && Math.abs(sig.amount - a) < 0.005
+            );
+        }
+
         function getDeletedIdsSet(email) {
+            const set = new Set();
             try {
                 const arr = JSON.parse(localStorage.getItem(deletedIdsKey(email))) || [];
-                return new Set(arr.map(String));
-            } catch (_) {
-                return new Set();
+                arr.forEach(v => { if (v != null && v !== '') set.add(String(v)); });
+            } catch (_) {}
+            if (settings && Array.isArray(settings._deletedIds)) {
+                settings._deletedIds.forEach(v => { if (v != null && v !== '') set.add(String(v)); });
+            }
+            return set;
+        }
+
+        function saveDeletedIdsSet(email, set) {
+            if (!email || !set) return;
+            const arr = Array.from(set).slice(-5000);
+            try {
+                localStorage.setItem(deletedIdsKey(email), JSON.stringify(arr));
+            } catch (_) {}
+            if (settings && typeof settings === 'object') {
+                settings._deletedIds = arr;
             }
         }
 
@@ -3115,9 +3156,7 @@
             if (!email || id == null) return;
             const set = getDeletedIdsSet(email);
             set.add(String(id));
-            try {
-                localStorage.setItem(deletedIdsKey(email), JSON.stringify(Array.from(set).slice(-5000)));
-            } catch (_) {}
+            saveDeletedIdsSet(email, set);
         }
 
         function setPendingCloudSync(email, pending) {
@@ -3241,18 +3280,24 @@
             return true;
         }
 
-        function mergeRecordsById(localArr, remoteArr, deletedSet = new Set()) {
+        function mergeRecordsById(localArr, remoteArr, deletedSet = new Set(), checkLegacyPurge = false) {
             const map = new Map();
-            (Array.isArray(remoteArr) ? remoteArr : []).forEach(item => {
-                if (item && item.id != null && !deletedSet.has(String(item.id))) {
-                    map.set(String(item.id), item);
-                }
-            });
-            (Array.isArray(localArr) ? localArr : []).forEach(item => {
-                if (item && item.id != null && !deletedSet.has(String(item.id)) && !map.has(String(item.id))) {
-                    map.set(String(item.id), item);
-                }
-            });
+            const collect = (arr, preferExisting) => {
+                (Array.isArray(arr) ? arr : []).forEach(item => {
+                    if (!item || item.id == null) return;
+                    const idStr = String(item.id);
+                    if (deletedSet.has(idStr)) return;
+                    if (checkLegacyPurge && isPurgedLegacyRecord(item)) {
+                        deletedSet.add(idStr);
+                        return;
+                    }
+                    if (!preferExisting || !map.has(idStr)) {
+                        map.set(idStr, item);
+                    }
+                });
+            };
+            collect(remoteArr, false);
+            collect(localArr, true);
             return Array.from(map.values()).sort((a, b) => Number(b.id || 0) - Number(a.id || 0));
         }
 
@@ -3260,7 +3305,23 @@
             if (!isCloudSyncEnabled() || !email) return null;
             const normEmail = email.trim().toLowerCase();
             const remoteRow = await fetchCloudUserRow(normEmail);
+
+            const deletedSet = getDeletedIdsSet(normEmail);
+            if (remoteRow && remoteRow.settings && Array.isArray(remoteRow.settings._deletedIds)) {
+                remoteRow.settings._deletedIds.forEach(id => {
+                    if (id != null && id !== '') deletedSet.add(String(id));
+                });
+            }
+
             if (!remoteRow) {
+                records = mergeRecordsById(records, [], deletedSet, true);
+                events = mergeRecordsById(events, [], deletedSet, false);
+                saveDeletedIdsSet(normEmail, deletedSet);
+                try {
+                    localStorage.setItem(userRecordsKey(normEmail), JSON.stringify(records));
+                    localStorage.setItem(userEventsKey(normEmail), JSON.stringify(events));
+                    localStorage.setItem(userSettingsKey(normEmail), JSON.stringify(settings));
+                } catch (_) {}
                 if (pushMergedBack) {
                     await pushCloudUserRow(normEmail, usersDb[normEmail], records, events, settings);
                     updateDrawerSyncStatus('Cloud synced');
@@ -3277,26 +3338,24 @@
                 try { localStorage.setItem(USERS_DB_KEY, JSON.stringify(usersDb)); } catch (_) {}
             }
 
-            const deletedSet = getDeletedIdsSet(normEmail);
-            const mergedRecords = mergeRecordsById(records, remoteRow.records, deletedSet);
-            const mergedEvents = mergeRecordsById(events, remoteRow.events, deletedSet);
-            const remoteRecordsJson = JSON.stringify(Array.isArray(remoteRow.records) ? remoteRow.records : []);
-            const remoteEventsJson = JSON.stringify(Array.isArray(remoteRow.events) ? remoteRow.events : []);
-            const needsCloudUpdate = true;
+            const mergedRecords = mergeRecordsById(records, remoteRow.records, deletedSet, true);
+            const mergedEvents = mergeRecordsById(events, remoteRow.events, deletedSet, false);
+            saveDeletedIdsSet(normEmail, deletedSet);
+
+            if (remoteRow.settings && typeof remoteRow.settings === 'object' && !hasPendingCloudSync(normEmail)) {
+                settings = Object.assign({}, settings, remoteRow.settings);
+            }
+            settings._deletedIds = Array.from(deletedSet).slice(-5000);
 
             records = mergedRecords;
             events = mergedEvents;
             try {
                 localStorage.setItem(userRecordsKey(normEmail), JSON.stringify(records));
                 localStorage.setItem(userEventsKey(normEmail), JSON.stringify(events));
+                localStorage.setItem(userSettingsKey(normEmail), JSON.stringify(settings));
             } catch (_) {}
 
-            if (remoteRow.settings && typeof remoteRow.settings === 'object' && !hasPendingCloudSync(normEmail)) {
-                settings = Object.assign({}, settings, remoteRow.settings);
-                try { localStorage.setItem(userSettingsKey(normEmail), JSON.stringify(settings)); } catch (_) {}
-            }
-
-            if (needsCloudUpdate && pushMergedBack) {
+            if (pushMergedBack) {
                 await pushCloudUserRow(normEmail, usersDb[normEmail], records, events, settings);
             } else {
                 setPendingCloudSync(normEmail, false);
@@ -3308,7 +3367,11 @@
 
         async function runAutomaticSync(options = {}) {
             const { forcePull = true, notifyOnError = false, notifyOnSuccess = false } = options;
-            if (!currentUserEmail || !isCloudSyncEnabled() || syncInFlight) return;
+            if (!currentUserEmail || !isCloudSyncEnabled()) return;
+            if (syncInFlight) {
+                syncQueued = true;
+                return;
+            }
             if (typeof navigator !== 'undefined' && navigator.onLine === false) {
                 setPendingCloudSync(currentUserEmail, true);
                 updateDrawerSyncStatus('Offline (queued)');
@@ -3340,6 +3403,10 @@
                 }
             } finally {
                 syncInFlight = false;
+                if (syncQueued) {
+                    syncQueued = false;
+                    runAutomaticSync({ forcePull: false, notifyOnError: false, notifyOnSuccess: false });
+                }
             }
         }
 
@@ -3927,8 +3994,8 @@
                 return;
             }
 
-            records = JSON.parse(localStorage.getItem(userRecordsKey(normEmail))) || [];
-            events = JSON.parse(localStorage.getItem(userEventsKey(normEmail))) || [];
+            const rawLocalRecords = JSON.parse(localStorage.getItem(userRecordsKey(normEmail))) || [];
+            const rawLocalEvents = JSON.parse(localStorage.getItem(userEventsKey(normEmail))) || [];
             settings = Object.assign({
                 lang: 'en',
                 currency: 'ETB',
@@ -3937,6 +4004,16 @@
                 biometric: false,
                 pin: ''
             }, JSON.parse(localStorage.getItem(userSettingsKey(normEmail))) || {});
+
+            const localDeletedSet = getDeletedIdsSet(normEmail);
+            records = mergeRecordsById(rawLocalRecords, [], localDeletedSet, true);
+            events = mergeRecordsById(rawLocalEvents, [], localDeletedSet, false);
+            saveDeletedIdsSet(normEmail, localDeletedSet);
+            try {
+                localStorage.setItem(userRecordsKey(normEmail), JSON.stringify(records));
+                localStorage.setItem(userEventsKey(normEmail), JSON.stringify(events));
+                localStorage.setItem(userSettingsKey(normEmail), JSON.stringify(settings));
+            } catch (_) {}
 
             // Show the workspace right away from local data (no login flash while the cloud merge runs)
             if (!document.getElementById('mainAppShell').classList.contains('active')) {
@@ -3954,6 +4031,7 @@
 
             let initialCloudSynced = false;
             if (isCloudSyncEnabled()) {
+                syncInFlight = true;
                 try {
                     const remote = await pullAndMergeCloudWorkspace(normEmail);
                     if (remote) {
@@ -3965,6 +4043,12 @@
                 } catch (wsErr) {
                     updateDrawerSyncStatus(wsErr && wsErr.message ? wsErr.message : 'Sync offline');
                     showToast('Cloud sync issue: ' + (wsErr && wsErr.message ? wsErr.message : 'Check connection'));
+                } finally {
+                    syncInFlight = false;
+                    if (syncQueued) {
+                        syncQueued = false;
+                        syncCurrentUserToCloud(false);
+                    }
                 }
             }
 
@@ -4062,6 +4146,7 @@
                 currency: 'Currency',
                 preferences: 'PREFERENCES',
                 ethiopianCalendar: 'Use Ethiopian Calendar',
+                pushNotifications: 'Push Notifications',
                 dataManagement: 'DATA MANAGEMENT',
                 backupCsv: 'Backup Data (.csv)',
                 restoreCsv: 'Restore Data (.csv)',
@@ -4098,6 +4183,7 @@
                 currency: 'Maallaqa',
                 preferences: 'FILANNOO',
                 ethiopianCalendar: 'Kaalaandarii Itiyoophiyaa Fayyadami',
+                pushNotifications: 'Beeksisa Push',
                 dataManagement: 'MARII\'ATA DAATAA',
                 backupCsv: 'Daataa Kuusi (.csv)',
                 restoreCsv: 'Daataa Deebisi (.csv)',
@@ -4134,6 +4220,7 @@
                 currency: 'ገንዘብ',
                 preferences: 'ምርጫዎች',
                 ethiopianCalendar: 'የኢትዮጵያ ቀን መቁጠሪያ ተጠቀም',
+                pushNotifications: 'የግፋ ማሳወቂያዎች',
                 dataManagement: 'የውሂብ አስተዳደር',
                 backupCsv: 'ውሂብ ምትኬ (.csv)',
                 restoreCsv: 'ውሂብ መልስ (.csv)',
@@ -4170,6 +4257,7 @@
                 currency: 'ገንዘብ',
                 preferences: 'ምርጫታት',
                 ethiopianCalendar: 'ናይ ኢትዮጵያ ካላንደር ተጠቐም',
+                pushNotifications: 'ናይ ፑሽ መፍለጢታት',
                 dataManagement: 'ምምሕዳር ዳታ',
                 backupCsv: 'ዳታ ኣቐምጥ (.csv)',
                 restoreCsv: 'ዳታ መልስ (.csv)',
@@ -4206,6 +4294,7 @@
                 currency: 'Lacag',
                 preferences: 'DOORASHOOYIN',
                 ethiopianCalendar: 'Isticmaal Kalandarka Itoobiya',
+                pushNotifications: 'Ogeysiisyada Push',
                 dataManagement: 'MANAAJINTA DATA',
                 backupCsv: 'Kaydi Data (.csv)',
                 restoreCsv: 'Soo Celi Data (.csv)',
@@ -6867,7 +6956,7 @@
 
         // ---- Check for updates: compares builds, shows what's new, then refreshes the whole app ----
         // Keep APP_BUILD equal to the version number in CACHE_NAME inside sw.js
-        const APP_BUILD = 'v87';
+        const APP_BUILD = 'v89';
         function buildNum(v) { return parseInt(String(v || '').replace(/\D/g, ''), 10) || 0; }
         (function () { const el = document.getElementById('appVersionLabel'); if (el) el.textContent = APP_BUILD; })();
 
@@ -7004,62 +7093,171 @@
             if (!win) window.location.href = gmailUrl;
         });
 
-        // ---- Push notifications ----
+        // ---- Push notifications (Web Push + Service Worker + Android APK/WebView fallback) ----
         function urlB64ToUint8Array(b64) {
             const pad = '='.repeat((4 - b64.length % 4) % 4);
             const raw = atob((b64 + pad).replace(/-/g, '+').replace(/_/g, '/'));
             return Uint8Array.from(raw, c => c.charCodeAt(0));
         }
 
+        async function sendLocalAppNotification(title, body, tag) {
+            const notifTitle = title || 'Bookkeeping Ledger';
+            const opts = {
+                body: body || '',
+                icon: './icon-192.png',
+                badge: './icon-192.png',
+                tag: tag || 'galmee-alert'
+            };
+            try {
+                if ('serviceWorker' in navigator) {
+                    const reg = await navigator.serviceWorker.getRegistration();
+                    if (reg && typeof reg.showNotification === 'function') {
+                        await reg.showNotification(notifTitle, opts);
+                        return true;
+                    }
+                }
+            } catch (_) {}
+            try {
+                if ('Notification' in window && Notification.permission === 'granted') {
+                    new Notification(notifTitle, opts);
+                    return true;
+                }
+            } catch (_) {}
+            return false;
+        }
+
+        function checkUpcomingEventNotifications() {
+            if (!settings.pushEnabled || !Array.isArray(events) || !events.length) return;
+            const today = todayIso();
+            const dTomorrow = new Date(today + 'T00:00:00');
+            dTomorrow.setDate(dTomorrow.getDate() + 1);
+            const tomorrow = dTomorrow.getFullYear() + '-' + String(dTomorrow.getMonth() + 1).padStart(2, '0') + '-' + String(dTomorrow.getDate()).padStart(2, '0');
+            const notifLogKey = 'galmee_notified_events_' + today;
+            let notified = {};
+            try { notified = JSON.parse(localStorage.getItem(notifLogKey) || '{}'); } catch (_) {}
+            let changed = false;
+            events.forEach(ev => {
+                if (!ev || !ev.id || notified[ev.id]) return;
+                if (ev.date === today || ev.date === tomorrow) {
+                    const whenLabel = ev.date === today ? 'Today' : 'Tomorrow';
+                    const amtLabel = Number(ev.amount) > 0 ? ` (${Number(ev.amount).toLocaleString('en-US')} ${settings.currency})` : '';
+                    sendLocalAppNotification(
+                        `Event Reminder (${whenLabel})`,
+                        `${ev.title}${amtLabel}`,
+                        'galmee-event-' + ev.id
+                    );
+                    notified[ev.id] = true;
+                    changed = true;
+                }
+            });
+            if (changed) {
+                try { localStorage.setItem(notifLogKey, JSON.stringify(notified)); } catch (_) {}
+            }
+        }
+
         function syncPushToggle() {
             const t = document.getElementById('pushToggle');
+            const subEl = document.getElementById('pushStatusSub');
+            const testBtn = document.getElementById('testPushBtn');
             if (!t) return;
-            const supported = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
-            if (!supported) { const row = document.getElementById('pushRow'); if (row) row.remove(); return; }
-            t.checked = supported && Boolean(settings.pushEnabled) && Notification.permission === 'granted';
+            const hasNotifApi = 'Notification' in window;
+            const denied = hasNotifApi && Notification.permission === 'denied';
+            const isOn = Boolean(settings.pushEnabled) && !denied;
+            t.checked = isOn;
+            if (testBtn) testBtn.style.display = isOn ? 'inline-block' : 'none';
+            if (subEl) {
+                if (denied) {
+                    subEl.textContent = 'Blocked in browser/device settings';
+                } else if (isOn) {
+                    subEl.textContent = settings.pushSubscription ? 'Active (Web Push & Reminders)' : 'Active (Alerts & Reminders)';
+                } else {
+                    subEl.textContent = 'Daily reminders & event alerts';
+                }
+            }
+            if (isOn) checkUpcomingEventNotifications();
         }
 
         async function enablePush() {
-            if (!VAPID_PUBLIC_KEY) {
-                showToast('Push notifications are not configured yet.');
-                return false;
+            if ('Notification' in window) {
+                let perm = Notification.permission;
+                if (perm === 'default') {
+                    perm = await Notification.requestPermission();
+                }
+                if (perm === 'denied') {
+                    showToast('Notifications are blocked. Allow notifications in your phone or browser settings.');
+                    syncPushToggle();
+                    return false;
+                }
             }
-            const perm = await Notification.requestPermission();
-            if (perm !== 'granted') {
-                showToast('Notification permission was not granted.');
-                return false;
-            }
-            const reg = await navigator.serviceWorker.ready;
-            const sub = (await reg.pushManager.getSubscription()) ||
-                await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlB64ToUint8Array(VAPID_PUBLIC_KEY) });
+
+            let subJson = null;
+            try {
+                if ('serviceWorker' in navigator && 'PushManager' in window && VAPID_PUBLIC_KEY) {
+                    const reg = await navigator.serviceWorker.ready;
+                    if (reg && reg.pushManager) {
+                        const sub = (await reg.pushManager.getSubscription()) ||
+                            await reg.pushManager.subscribe({
+                                userVisibleOnly: true,
+                                applicationServerKey: urlB64ToUint8Array(VAPID_PUBLIC_KEY)
+                            });
+                        if (sub) subJson = sub.toJSON();
+                    }
+                }
+            } catch (_) {}
+
             settings.pushEnabled = true;
-            settings.pushSubscription = sub.toJSON(); // synced with settings so your push server can read it
+            if (subJson) settings.pushSubscription = subJson;
+            else delete settings.pushSubscription;
             saveUserState();
+            syncPushToggle();
+
+            await sendLocalAppNotification(
+                'Bookkeeping Ledger',
+                'Push notifications enabled for reminders and alerts.',
+                'galmee-push-enabled'
+            );
             showToast('Push notifications enabled');
             return true;
         }
 
         async function disablePush() {
             try {
-                const reg = await navigator.serviceWorker.ready;
-                const sub = await reg.pushManager.getSubscription();
-                if (sub) await sub.unsubscribe();
+                if ('serviceWorker' in navigator && 'PushManager' in window) {
+                    const reg = await navigator.serviceWorker.ready;
+                    const sub = reg && reg.pushManager ? await reg.pushManager.getSubscription() : null;
+                    if (sub) await sub.unsubscribe();
+                }
             } catch (_) {}
             settings.pushEnabled = false;
             delete settings.pushSubscription;
             saveUserState();
+            syncPushToggle();
             showToast('Push notifications turned off');
         }
 
         document.getElementById('pushToggle').addEventListener('change', async (e) => {
             const wantOn = e.target.checked;
             try {
-                if (wantOn) { if (!(await enablePush())) e.target.checked = false; }
-                else await disablePush();
+                if (wantOn) {
+                    if (!(await enablePush())) e.target.checked = false;
+                } else {
+                    await disablePush();
+                }
             } catch (_) {
                 e.target.checked = false;
+                syncPushToggle();
                 showToast('Could not change notification setting.');
             }
+        });
+
+        document.getElementById('testPushBtn').addEventListener('click', async (e) => {
+            e.stopPropagation();
+            const sent = await sendLocalAppNotification(
+                'Bookkeeping Ledger',
+                'Test notification: Push notifications are working!',
+                'galmee-push-test-' + Date.now()
+            );
+            showToast(sent ? 'Test notification sent!' : 'Notification alert active in app');
         });
 
         // ---- Remember scroll position across refresh ----
