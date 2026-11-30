@@ -5066,61 +5066,99 @@
             return '';
         }
 
+        function amountsMatch(a, b) {
+            const na = Number(a);
+            const nb = Number(b);
+            if (!Number.isFinite(na) || !Number.isFinite(nb) || na <= 0 || nb <= 0) return false;
+            return Math.abs(na - nb) < 0.005;
+        }
+
+        function getRecordRefCode(recLike, rawReceiptText = '') {
+            if (!recLike) return extractReceiptReferenceCode(rawReceiptText);
+            return extractReceiptReferenceCode(rawReceiptText)
+                || extractReceiptReferenceCode(recLike.receiptRaw || '')
+                || extractReceiptReferenceCode(recLike.note || '')
+                || String(recLike.receiptRef || '').trim().toLowerCase();
+        }
+
         function buildReceiptFingerprint(recLike, rawReceiptText = '') {
             if (!recLike) return '';
-            const normRaw = normalizeReceiptFingerprintText(rawReceiptText);
-            const refCode = extractReceiptReferenceCode(rawReceiptText) || extractReceiptReferenceCode(recLike.note || '');
-            if (refCode) {
-                return 'ref:' + refCode;
-            }
-            if (normRaw && normRaw.length >= 12) {
-                return 'raw:' + normRaw.slice(0, 240);
-            }
             const t = String(recLike.type || '').trim().toLowerCase();
             const acc = String(recLike.account || '').trim().toLowerCase();
             const cat = String(recLike.category || '').trim().toLowerCase();
+            const amtNum = Number(recLike.amount || 0);
+            const amt = amtNum > 0 ? amtNum.toFixed(2) : '0.00';
+            const refCode = getRecordRefCode(recLike, rawReceiptText);
+
+            if (refCode && amtNum > 0) {
+                return `refamt:${refCode}|${amt}`;
+            }
+
+            const normRaw = normalizeReceiptFingerprintText(rawReceiptText);
+            if (normRaw && normRaw.length >= 12) {
+                return `rawamt:${normRaw.slice(0, 220)}|${amt}`;
+            }
+
             const noteClean = String(recLike.note || '')
                 .toLowerCase()
                 .replace(/\b(?:ft|txn|txnid|trx|ref|reference|receipt|invoice)\s*[:#\-]?\s*[a-z0-9_-]+\b/gi, '')
                 .replace(/\s+/g, ' ')
                 .trim();
-            const amt = Number(recLike.amount || 0).toFixed(2);
             const dt = String(recLike.isoDate || todayIso()).trim();
-            if (!amt || Number(amt) <= 0) return '';
+            if (amtNum <= 0) return '';
             return `sig:${t}|${acc}|${cat}|${noteClean}|${amt}|${dt}`;
         }
 
         function findExistingDuplicateRecord(candidateRec, rawReceiptText = '') {
             if (!Array.isArray(records) || !records.length) return null;
-            const candFp = buildReceiptFingerprint(candidateRec, rawReceiptText);
-            const candRef = extractReceiptReferenceCode(rawReceiptText) || extractReceiptReferenceCode(candidateRec.note || '');
+            const candRef = getRecordRefCode(candidateRec, rawReceiptText);
             const candAmt = Number(candidateRec.amount || 0);
+            const hasCandAmt = Number.isFinite(candAmt) && candAmt > 0;
             const candType = String(candidateRec.type || '').trim().toLowerCase();
+            const candFp = buildReceiptFingerprint(candidateRec, rawReceiptText);
+            const normCandRaw = normalizeReceiptFingerprintText(rawReceiptText);
 
             for (const existing of records) {
                 if (!existing) continue;
-                if (existing.receiptFp && candFp && existing.receiptFp === candFp) {
-                    return existing;
-                }
-                const exRef = existing.receiptRef || extractReceiptReferenceCode((existing.receiptRaw || '') + ' ' + (existing.note || ''));
-                if (candRef && exRef && candRef === exRef) {
-                    return existing;
-                }
-                if (rawReceiptText && existing.receiptRaw) {
-                    const a = normalizeReceiptFingerprintText(rawReceiptText);
-                    const b = normalizeReceiptFingerprintText(existing.receiptRaw);
-                    if (a.length >= 12 && a === b) return existing;
-                }
-                const exFp = buildReceiptFingerprint(existing, existing.receiptRaw || '');
-                if (exFp && candFp && exFp === candFp) return existing;
-
                 const exAmt = Number(existing.amount || 0);
+                const exRef = getRecordRefCode(existing, '');
+                const normExRaw = normalizeReceiptFingerprintText(existing.receiptRaw || '');
+
+                // Primary rule: compare BOTH receipt number AND amount; accept if either differs, reject as already saved only when BOTH match
+                if (candRef && exRef) {
+                    if (candRef === exRef && hasCandAmt && amountsMatch(candAmt, exAmt)) {
+                        return existing;
+                    }
+                    continue;
+                }
+
+                // Fallback when no receipt number exists on either side: compare full receipt text + amount or exact transaction details + amount
+                if (normCandRaw && normCandRaw.length >= 12 && normExRaw && normExRaw.length >= 12) {
+                    if (normCandRaw === normExRaw && hasCandAmt && amountsMatch(candAmt, exAmt)) {
+                        return existing;
+                    }
+                    continue;
+                }
+
+                const exFp = buildReceiptFingerprint(existing, existing.receiptRaw || '');
+                if (candFp && exFp && candFp === exFp) {
+                    return existing;
+                }
+
                 const exType = String(existing.type || '').trim().toLowerCase();
                 const exNote = String(existing.note || '').trim().toLowerCase();
                 const candNote = String(candidateRec.note || '').trim().toLowerCase();
                 const exDate = String(existing.isoDate || '').trim();
                 const candDate = String(candidateRec.isoDate || todayIso()).trim();
-                if (exType === candType && Math.abs(exAmt - candAmt) < 0.005 && exNote && candNote && exNote === candNote && exDate === candDate) {
+                if (
+                    exType === candType &&
+                    hasCandAmt &&
+                    amountsMatch(candAmt, exAmt) &&
+                    exNote &&
+                    candNote &&
+                    exNote === candNote &&
+                    exDate === candDate
+                ) {
                     return existing;
                 }
             }
@@ -7119,7 +7157,7 @@
 
         // ---- Check for updates: silently refreshes caches & service worker, then shows Updated ----
         // Keep APP_BUILD equal to the version number in CACHE_NAME inside sw.js
-        const APP_BUILD = 'v95';
+        const APP_BUILD = 'v96';
         function buildNum(v) { return parseInt(String(v || '').replace(/\D/g, ''), 10) || 0; }
         (function () { const el = document.getElementById('appVersionLabel'); if (el) el.textContent = APP_BUILD; })();
 
