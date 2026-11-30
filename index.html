@@ -2389,13 +2389,10 @@
                             <span id="pushStatusSub" style="font-size:0.74rem; color:var(--text-muted); line-height:1.25;">Off</span>
                         </div>
                     </div>
-                    <div style="display:flex; align-items:center; gap:8px; flex-shrink:0;">
-                        <button type="button" id="testPushBtn" style="display:none; padding:5px 10px; border-radius:8px; border:1px solid var(--border); background:var(--icon-box-bg); color:var(--icon-color); font-size:0.74rem; font-weight:700; cursor:pointer;">Test</button>
-                        <label class="switch">
-                            <input type="checkbox" id="pushToggle">
-                            <span class="slider"></span>
-                        </label>
-                    </div>
+                    <label class="switch">
+                        <input type="checkbox" id="pushToggle">
+                        <span class="slider"></span>
+                    </label>
                 </div>
             </div>
 
@@ -6956,7 +6953,7 @@
 
         // ---- Check for updates: compares builds, shows what's new, then refreshes the whole app ----
         // Keep APP_BUILD equal to the version number in CACHE_NAME inside sw.js
-        const APP_BUILD = 'v89';
+        const APP_BUILD = 'v90';
         function buildNum(v) { return parseInt(String(v || '').replace(/\D/g, ''), 10) || 0; }
         (function () { const el = document.getElementById('appVersionLabel'); if (el) el.textContent = APP_BUILD; })();
 
@@ -7158,13 +7155,11 @@
         function syncPushToggle() {
             const t = document.getElementById('pushToggle');
             const subEl = document.getElementById('pushStatusSub');
-            const testBtn = document.getElementById('testPushBtn');
             if (!t) return;
             const hasNotifApi = 'Notification' in window;
             const denied = hasNotifApi && Notification.permission === 'denied';
             const isOn = Boolean(settings.pushEnabled) && !denied;
             t.checked = isOn;
-            if (testBtn) testBtn.style.display = isOn ? 'inline-block' : 'none';
             if (subEl) {
                 if (denied) {
                     subEl.textContent = 'Blocked in browser/device settings';
@@ -7250,15 +7245,6 @@
             }
         });
 
-        document.getElementById('testPushBtn').addEventListener('click', async (e) => {
-            e.stopPropagation();
-            const sent = await sendLocalAppNotification(
-                'Bookkeeping Ledger',
-                'Test notification: Push notifications are working!',
-                'galmee-push-test-' + Date.now()
-            );
-            showToast(sent ? 'Test notification sent!' : 'Notification alert active in app');
-        });
 
         // ---- Remember scroll position across refresh ----
         let scrollRestored = false;
