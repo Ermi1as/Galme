@@ -1468,6 +1468,109 @@
             cursor: pointer;
             white-space: nowrap;
         }
+        .sms-banner-actions {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            flex-shrink: 0;
+        }
+        .sms-link-btn {
+            display: none;
+            text-decoration: none;
+            background: #2563eb;
+            color: #ffffff;
+            border-radius: 8px;
+            padding: 4px 8px;
+            font-size: 0.72rem;
+            font-weight: 700;
+            white-space: nowrap;
+        }
+
+        /* QR Code Receipt Scanner Modal */
+        .qr-viewfinder-wrap {
+            position: relative;
+            width: 100%;
+            aspect-ratio: 4 / 3;
+            max-height: 270px;
+            border-radius: 16px;
+            overflow: hidden;
+            background: #091326;
+            border: 1px solid rgba(37, 99, 235, 0.38);
+            margin-bottom: 11px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .qr-viewfinder-wrap video {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            display: block;
+        }
+        .qr-reticle {
+            position: absolute;
+            width: 176px;
+            height: 176px;
+            border-radius: 18px;
+            box-shadow: 0 0 0 9999px rgba(9, 19, 38, 0.42);
+            border: 2px solid rgba(96, 165, 250, 0.85);
+            pointer-events: none;
+            overflow: hidden;
+        }
+        .qr-scan-line {
+            position: absolute;
+            left: 8px;
+            right: 8px;
+            height: 2.5px;
+            background: linear-gradient(90deg, transparent, #38bdf8, #ffffff, #38bdf8, transparent);
+            box-shadow: 0 0 8px #38bdf8;
+            animation: qrLaser 2.1s ease-in-out infinite;
+        }
+        @keyframes qrLaser {
+            0%, 100% { top: 10px; }
+            50% { top: calc(100% - 12px); }
+        }
+        .qr-cam-placeholder {
+            position: absolute;
+            inset: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            padding: 16px;
+            text-align: center;
+            color: #cbd5e1;
+            font-size: 0.82rem;
+            background: rgba(9, 19, 38, 0.88);
+        }
+        .qr-controls-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+            margin-bottom: 11px;
+        }
+        .qr-ctrl-btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            padding: 10px 10px;
+            border-radius: 11px;
+            border: 1px solid rgba(37, 99, 235, 0.35);
+            background: rgba(37, 99, 235, 0.10);
+            color: #1d4ed8;
+            font-weight: 700;
+            font-size: 0.82rem;
+            cursor: pointer;
+        }
+        body.night-mode .qr-ctrl-btn {
+            color: #93c5fd;
+            background: rgba(59, 130, 246, 0.18);
+        }
+        .qr-ctrl-btn:active {
+            transform: scale(0.97);
+        }
         .sms-raw-box {
             display: none;
             margin-top: 8px;
@@ -2310,6 +2413,19 @@
                     <svg class="add-option-arrow" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
                 </button>
 
+                <button type="button" class="add-option-item" id="optScanQrReceipt" role="menuitem">
+                    <div class="add-option-left">
+                        <span class="add-option-icon">
+                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3z"/><path d="M18 14h3v3h-3z"/><path d="M14 18h3v3h-3z"/><path d="M18 18h3v3h-3z"/></svg>
+                        </span>
+                        <div class="add-option-text">
+                            <span class="add-option-title">Scan QR Receipt</span>
+                            <span class="add-option-desc">Scan receipt QR code with camera or QR image</span>
+                        </div>
+                    </div>
+                    <svg class="add-option-arrow" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+                </button>
+
                 <button type="button" class="add-option-item" id="optScanSmsReceipt" role="menuitem">
                     <div class="add-option-left">
                         <span class="add-option-icon">
@@ -2348,7 +2464,10 @@
             <div class="sms-review-banner" id="smsReviewBanner" role="status" aria-live="polite">
                 <div class="sms-review-top">
                     <span class="sms-review-badge" id="smsReviewBadge">SMS Receipt Detected</span>
-                    <button type="button" class="sms-raw-toggle" id="toggleSmsRawBtn">View SMS</button>
+                    <div class="sms-banner-actions">
+                        <a class="sms-link-btn" id="smsOpenLinkBtn" href="#" target="_blank" rel="noopener noreferrer">Open Link</a>
+                        <button type="button" class="sms-raw-toggle" id="toggleSmsRawBtn">View SMS</button>
+                    </div>
                 </div>
                 <div class="sms-review-sub" id="smsReviewSub">Please check the fields below before tapping Save Record.</div>
                 <div class="sms-raw-box" id="smsRawPreview"></div>
@@ -2518,6 +2637,48 @@
                 <textarea class="sms-textarea" id="smsPasteTextarea" rows="5" placeholder="Paste SMS text here (e.g., CBE, telebirr, Abyssinia, Awash Bank, M-PESA...)"></textarea>
             </div>
             <button type="button" class="submit-btn" id="analyzePastedSmsBtn">Analyze &amp; Review Record</button>
+        </div>
+    </div>
+
+    <!-- MODAL: SCAN QR CODE RECEIPT -->
+    <div class="modal-overlay" id="qrScanModal">
+        <div class="modal-sheet">
+            <div class="modal-head">
+                <h3>Scan QR Receipt</h3>
+                <button class="close-modal" id="closeQrScanModal">&times;</button>
+            </div>
+            <p style="font-size:0.82rem;color:var(--text-muted);margin-bottom:10px;">
+                Point your camera at a receipt QR code (CBE, telebirr, Abyssinia, POS receipt) or pick a QR code image from your gallery.
+            </p>
+            <input type="file" id="qrImageInput" accept="image/*" style="display:none;">
+            <div class="qr-viewfinder-wrap" id="qrViewfinderWrap">
+                <video id="qrVideo" playsinline muted autoplay></video>
+                <div class="qr-reticle" id="qrReticle">
+                    <div class="qr-scan-line"></div>
+                </div>
+                <div class="qr-cam-placeholder" id="qrCamPlaceholder">
+                    <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#60a5fa" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3z"/><path d="M18 18h3v3h-3z"/></svg>
+                    <span id="qrCamStatusText">Starting camera...</span>
+                </div>
+            </div>
+            <div class="qr-controls-row">
+                <button type="button" class="qr-ctrl-btn" id="qrRestartCamBtn">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+                    <span>Start Camera</span>
+                </button>
+                <button type="button" class="qr-ctrl-btn" id="qrPickImageBtn">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+                    <span>Choose QR Image</span>
+                </button>
+            </div>
+            <button type="button" class="qr-ctrl-btn" id="qrTorchBtn" style="display:none;width:100%;margin-bottom:10px;">
+                <span>Toggle Flashlight</span>
+            </button>
+            <div class="form-field" id="qrDecodedWrap" style="display:none;">
+                <label>Scanned QR Receipt Data (editable)</label>
+                <textarea class="sms-textarea" id="qrDecodedText" rows="3" placeholder="Decoded QR content..."></textarea>
+            </div>
+            <button type="button" class="submit-btn" id="analyzeQrBtn" style="display:none;">Analyze &amp; Review Record</button>
         </div>
     </div>
 
@@ -3984,8 +4145,10 @@
         function hideSmsReviewBanner() {
             const b = document.getElementById('smsReviewBanner');
             const rawBox = document.getElementById('smsRawPreview');
+            const linkBtn = document.getElementById('smsOpenLinkBtn');
             if (b) { b.style.display = 'none'; b.classList.remove('is-debit', 'is-credit'); }
             if (rawBox) { rawBox.style.display = 'none'; rawBox.textContent = ''; }
+            if (linkBtn) { linkBtn.style.display = 'none'; linkBtn.removeAttribute('href'); }
         }
 
         function openAddRecordFor(type) {
@@ -4346,6 +4509,11 @@
                 const ta = document.getElementById('smsPasteTextarea');
                 if (ta) ta.focus();
             }, 80);
+        });
+
+        document.getElementById('optScanQrReceipt').addEventListener('click', () => {
+            document.getElementById('addOptionsModal').classList.remove('open');
+            openQrScanModal();
         });
 
         document.getElementById('closeRecordModal').addEventListener('click', () => {
@@ -4849,20 +5017,34 @@
             const sub = document.getElementById('smsReviewSub');
             const rawBox = document.getElementById('smsRawPreview');
             const rawBtn = document.getElementById('toggleSmsRawBtn');
+            const linkBtn = document.getElementById('smsOpenLinkBtn');
+            const srcTag = parsed.sourceTag || 'SMS';
 
             banner.classList.remove('is-debit', 'is-credit');
             banner.classList.add(parsed.type === 'expense' ? 'is-debit' : 'is-credit');
             badge.textContent = parsed.type === 'expense'
-                ? 'Detected: Debit → Expense (-)'
-                : 'Detected: Credit → Income (+)';
+                ? `${srcTag}: Debit → Expense (-)`
+                : `${srcTag}: Credit → Income (+)`;
             sub.textContent = parsed.amount
                 ? `${parsed.account} • ${parsed.amount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${settings.currency} — Check & tap Save Record`
-                : `${parsed.account} — Verify amount and details below before saving`;
+                : `${parsed.account} — Check amount & details below before saving`;
             rawBox.textContent = parsed.rawText || '';
             rawBox.style.display = 'none';
-            rawBtn.textContent = 'View SMS';
+            rawBtn.textContent = srcTag === 'QR' ? 'View QR' : 'View SMS';
+            if (linkBtn) {
+                if (parsed.receiptUrl && /^https?:\/\//i.test(parsed.receiptUrl)) {
+                    linkBtn.href = parsed.receiptUrl;
+                    linkBtn.style.display = 'inline-block';
+                } else {
+                    linkBtn.style.display = 'none';
+                    linkBtn.removeAttribute('href');
+                }
+            }
             banner.style.display = 'block';
 
+            if (typeof stopQrScanner === 'function') stopQrScanner();
+            const qrModalEl = document.getElementById('qrScanModal');
+            if (qrModalEl) qrModalEl.classList.remove('open');
             document.getElementById('smsScanModal').classList.remove('open');
             document.getElementById('smsPasteModal').classList.remove('open');
             document.getElementById('recordModal').classList.add('open');
@@ -4871,7 +5053,7 @@
                 showToast('Check amount & details before saving');
                 setTimeout(() => recAmountEl && recAmountEl.focus(), 120);
             } else {
-                showToast('SMS analyzed — verify and tap Save Record');
+                showToast(`${srcTag} analyzed — verify and tap Save Record`);
             }
         }
 
@@ -5111,6 +5293,548 @@
                 }, 400);
             } catch (_) {}
         })();
+
+        // ==========================================
+        // QR CODE RECEIPT SCANNER & ANALYZER
+        // ==========================================
+        let qrMediaStream = null;
+        let qrScanRafId = null;
+        let qrScanBusy = false;
+        let qrTorchOn = false;
+        let jsQrLoadPromise = null;
+
+        function ensureJsQrLoaded() {
+            if (window.jsQR) return Promise.resolve(window.jsQR);
+            if (jsQrLoadPromise) return jsQrLoadPromise;
+            jsQrLoadPromise = new Promise((resolve, reject) => {
+                const s = document.createElement('script');
+                s.src = 'https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js';
+                s.async = true;
+                s.onload = () => window.jsQR ? resolve(window.jsQR) : reject(new Error('QR decoder failed to initialize'));
+                s.onerror = () => {
+                    jsQrLoadPromise = null;
+                    reject(new Error('Could not load QR decoder. Check connection or use native camera.'));
+                };
+                document.head.appendChild(s);
+            });
+            return jsQrLoadPromise;
+        }
+
+        function stopQrScanner() {
+            if (qrScanRafId) {
+                cancelAnimationFrame(qrScanRafId);
+                qrScanRafId = null;
+            }
+            qrScanBusy = false;
+            qrTorchOn = false;
+            const torchBtn = document.getElementById('qrTorchBtn');
+            if (torchBtn) torchBtn.style.display = 'none';
+            if (qrMediaStream) {
+                try {
+                    qrMediaStream.getTracks().forEach(t => t.stop());
+                } catch (_) {}
+                qrMediaStream = null;
+            }
+            const video = document.getElementById('qrVideo');
+            if (video) {
+                try { video.pause(); } catch (_) {}
+                video.srcObject = null;
+            }
+        }
+
+        function parseEmvCoQr(payload) {
+            // Standard EMVCo QR TLV format starts with "000201" or "000202"
+            if (!/^00020[12]/.test(payload)) return null;
+            const tags = {};
+            let i = 0;
+            while (i + 4 <= payload.length) {
+                const tag = payload.slice(i, i + 2);
+                const len = parseInt(payload.slice(i + 2, i + 4), 10);
+                if (isNaN(len) || i + 4 + len > payload.length) break;
+                tags[tag] = payload.slice(i + 4, i + 4 + len);
+                i += 4 + len;
+            }
+            if (!Object.keys(tags).length) return null;
+
+            const merchantName = (tags['59'] || '').trim();
+            const merchantCity = (tags['60'] || '').trim();
+            const rawAmount = parseFloat(tags['54'] || '');
+            const amount = (!isNaN(rawAmount) && rawAmount > 0) ? rawAmount : null;
+
+            // Parse tag 62 (Additional Data Field Template) for Bill/Ref/Terminal ID
+            let refId = '';
+            if (tags['62']) {
+                const sub = tags['62'];
+                let j = 0;
+                while (j + 4 <= sub.length) {
+                    const st = sub.slice(j, j + 2);
+                    const sl = parseInt(sub.slice(j + 2, j + 4), 10);
+                    if (isNaN(sl) || j + 4 + sl > sub.length) break;
+                    const sv = sub.slice(j + 4, j + 4 + sl).trim();
+                    if ((st === '01' || st === '05' || st === '07') && sv && !refId) {
+                        refId = sv;
+                    }
+                    j += 4 + sl;
+                }
+            }
+
+            const account = detectSmsAccount(payload);
+            const category = detectSmsCategory(merchantName || payload, 'expense');
+            const noteParts = [];
+            if (merchantName) noteParts.push('To ' + merchantName);
+            else if (merchantCity) noteParts.push('Merchant (' + merchantCity + ')');
+            if (refId) noteParts.push('Ref: ' + refId);
+            if (!noteParts.length) noteParts.push('QR Payment');
+
+            return {
+                type: 'expense',
+                label: 'Debit',
+                account,
+                category,
+                note: noteParts.join(' • ').slice(0, 110),
+                amount,
+                rawText: payload,
+                sourceTag: 'QR'
+            };
+        }
+
+        function parseJsonQr(payload) {
+            const trimmed = payload.trim();
+            if (!(trimmed.startsWith('{') && trimmed.endsWith('}'))) return null;
+            try {
+                const obj = JSON.parse(trimmed);
+                if (!obj || typeof obj !== 'object') return null;
+
+                const flatText = JSON.stringify(obj);
+                const rawType = String(obj.type || obj.txnType || obj.transactionType || obj.direction || '').toLowerCase();
+                let type = 'expense';
+                if (/credit|income|in|receive|deposit/.test(rawType)) type = 'income';
+                else if (/debit|expense|out|pay|sent|withdraw/.test(rawType)) type = 'expense';
+                else type = detectSmsType(flatText).type;
+
+                const amtCandidates = [obj.amount, obj.total, obj.grandTotal, obj.grand_total, obj.paidAmount, obj.paid_amount, obj.netAmount, obj.value];
+                let amount = null;
+                for (const c of amtCandidates) {
+                    if (c !== undefined && c !== null) {
+                        const n = parseFloat(String(c).replace(/[^0-9.]/g, ''));
+                        if (!isNaN(n) && n > 0) { amount = n; break; }
+                    }
+                }
+                if (!amount) amount = extractSmsAmount(flatText);
+
+                const accountHint = String(obj.account || obj.bank || obj.wallet || obj.paymentMethod || obj.provider || flatText);
+                const account = detectSmsAccount(accountHint);
+
+                const party = String(obj.merchant || obj.vendor || obj.store || obj.shop || obj.payee || obj.payer || obj.sender || obj.receiver || obj.name || '').trim();
+                const ref = String(obj.ref || obj.reference || obj.receiptNo || obj.receipt_no || obj.invoice || obj.invoiceNo || obj.txnId || obj.id || '').trim();
+
+                const category = detectSmsCategory(String(obj.category || party || flatText), type);
+                const noteParts = [];
+                if (party) noteParts.push((type === 'income' ? 'From ' : 'To ') + party);
+                if (ref) noteParts.push('Ref: ' + ref);
+                if (!noteParts.length) noteParts.push((type === 'income' ? 'Credit' : 'Debit') + ' via QR Receipt');
+
+                return {
+                    type,
+                    label: type === 'income' ? 'Credit' : 'Debit',
+                    account,
+                    category,
+                    note: noteParts.join(' • ').slice(0, 110),
+                    amount,
+                    rawText: trimmed,
+                    sourceTag: 'QR'
+                };
+            } catch (_) {
+                return null;
+            }
+        }
+
+        function detectAccountFromUrl(urlObj, fullStr) {
+            const host = (urlObj.hostname || '').toLowerCase();
+            if (host.includes('cbe.com.et') || host.includes('combanketh')) return 'CBE';
+            if (host.includes('ethiotelecom.et') || host.includes('telebirr')) return 'telebirr';
+            if (host.includes('bankofabyssinia')) return 'Abyssinia';
+            if (host.includes('awashbank')) return 'Awash Bank';
+            if (host.includes('dashenbank')) return 'Dashen Bank';
+            if (host.includes('coopbank')) return 'Coop Bank';
+            if (host.includes('oromiabank')) return 'Oromia Bank';
+            if (host.includes('wegagen')) return 'Wegagen Bank';
+            if (host.includes('nibbank')) return 'Nib Bank';
+            if (host.includes('zemenbank')) return 'Zemen Bank';
+            if (host.includes('hibretbank')) return 'Hibret Bank (United)';
+            if (host.includes('abaybank')) return 'Abay Bank';
+            if (host.includes('mpesa') || host.includes('safaricom')) return 'M-PESA';
+            return detectSmsAccount(fullStr);
+        }
+
+        async function analyzeQrReceipt(rawQr) {
+            const payload = normalizeSmsText(rawQr);
+
+            // 1. EMVCo QR (Merchant / Mobile Wallet)
+            const emvParsed = parseEmvCoQr(payload);
+            if (emvParsed) return emvParsed;
+
+            // 2. JSON Receipt QR
+            const jsonParsed = parseJsonQr(payload);
+            if (jsonParsed) return jsonParsed;
+
+            // 3. URL Receipt Verification Link (e.g., CBE, telebirr, Abyssinia, Awash, Dashen, e-Receipt)
+            if (/^https?:\/\/\S+$/i.test(payload)) {
+                let urlObj = null;
+                try { urlObj = new URL(payload); } catch (_) {}
+
+                // Attempt a short CORS-safe fetch in case the receipt page/endpoint allows reading text
+                try {
+                    const ctrl = new AbortController();
+                    const timer = setTimeout(() => ctrl.abort(), 3200);
+                    const res = await fetch(payload, { signal: ctrl.signal, credentials: 'omit' });
+                    clearTimeout(timer);
+                    if (res && res.ok) {
+                        const bodyRaw = await res.text();
+                        const stripped = bodyRaw
+                            .replace(/<script[\s\S]*?<\/script>/gi, ' ')
+                            .replace(/<style[\s\S]*?<\/style>/gi, ' ')
+                            .replace(/<[^>]+>/g, ' ')
+                            .replace(/\s+/g, ' ')
+                            .trim();
+                        if (stripped.length > 25 && /(?:etb|birr|debited|credited|amount|total|paid|received|telebirr|commercial\s+bank|abyssinia|awash|dashen)/i.test(stripped)) {
+                            const fetchedParsed = analyzeSmsReceipt(stripped);
+                            if (fetchedParsed.account === 'Other' && urlObj) {
+                                fetchedParsed.account = detectAccountFromUrl(urlObj, payload);
+                            }
+                            fetchedParsed.receiptUrl = payload;
+                            fetchedParsed.rawText = payload + '
+
+' + stripped.slice(0, 400);
+                            fetchedParsed.sourceTag = 'QR';
+                            return fetchedParsed;
+                        }
+                    }
+                } catch (_) {}
+
+                // Extract fields directly from URL hostname, query params, and path
+                const account = urlObj ? detectAccountFromUrl(urlObj, payload) : detectSmsAccount(payload);
+                let amount = null;
+                let refId = '';
+                let party = '';
+                let type = 'expense';
+
+                if (urlObj) {
+                    const p = urlObj.searchParams;
+                    const amtParam = p.get('amount') || p.get('amt') || p.get('total') || p.get('value') || p.get('paid');
+                    if (amtParam) {
+                        const n = parseFloat(amtParam.replace(/[^0-9.]/g, ''));
+                        if (!isNaN(n) && n > 0) amount = n;
+                    }
+                    refId = (p.get('id') || p.get('trx') || p.get('txnid') || p.get('ref') || p.get('reference') || p.get('receipt') || '').trim();
+                    party = (p.get('merchant') || p.get('payee') || p.get('to') || p.get('name') || '').trim();
+                    const tParam = (p.get('type') || p.get('txnType') || '').toLowerCase();
+                    if (/credit|income|in|receive/.test(tParam)) type = 'income';
+
+                    if (!refId) {
+                        const segs = urlObj.pathname.split('/').filter(Boolean);
+                        const lastSeg = segs[segs.length - 1] || '';
+                        if (/^[A-Za-z0-9_-]{6,32}$/.test(lastSeg) && !/^(?:receipt|slip|verify|index|view)$/i.test(lastSeg)) {
+                            refId = lastSeg;
+                        }
+                    }
+                }
+
+                const noteParts = [];
+                if (party) noteParts.push((type === 'income' ? 'From ' : 'To ') + party);
+                if (refId) noteParts.push('Ref: ' + refId);
+                if (!noteParts.length) noteParts.push('QR Receipt');
+
+                return {
+                    type,
+                    label: type === 'income' ? 'Credit' : 'Debit',
+                    account,
+                    category: detectSmsCategory(party || payload, type),
+                    note: noteParts.join(' • ').slice(0, 110),
+                    amount,
+                    rawText: payload,
+                    receiptUrl: payload,
+                    sourceTag: 'QR'
+                };
+            }
+
+            // 4. Plain-text / Key-Value / POS Receipt QR text
+            const smsParsed = analyzeSmsReceipt(payload);
+            // Check for POS receipt "Grand Total" / "Total" line if amount wasn't caught
+            if (!smsParsed.amount) {
+                const totalMatch = /(?:grand\s*total|net\s*total|total\s*amount|total|amount\s*paid)\s*[:=\-]?\s*(?:etb|birr)?\s*([0-9][0-9,]*(?:\.\d{1,2})?)/i.exec(payload);
+                if (totalMatch && totalMatch[1]) {
+                    const n = parseFloat(totalMatch[1].replace(/,/g, ''));
+                    if (!isNaN(n) && n > 0) smsParsed.amount = n;
+                }
+            }
+            // Extract Merchant / Store header on first line if POS receipt has no From/To
+            if (smsParsed.note.endsWith('via SMS')) {
+                const firstLine = payload.split('
+').map(l => l.trim()).find(l => l.length >= 3 && !/^(?:receipt|invoice|tax|tin|date|tel)/i.test(l));
+                if (firstLine && firstLine.length <= 42) {
+                    smsParsed.note = 'To ' + firstLine;
+                } else {
+                    smsParsed.note = smsParsed.note.replace('via SMS', 'via QR Receipt');
+                }
+            }
+            smsParsed.sourceTag = 'QR';
+            return smsParsed;
+        }
+
+        async function handleDecodedQrPayload(rawValue) {
+            const text = String(rawValue || '').trim();
+            if (!text) return;
+            stopQrScanner();
+            try { if (navigator.vibrate) navigator.vibrate(60); } catch (_) {}
+
+            const decodedWrap = document.getElementById('qrDecodedWrap');
+            const decodedArea = document.getElementById('qrDecodedText');
+            const analyzeBtn = document.getElementById('analyzeQrBtn');
+            if (decodedWrap) decodedWrap.style.display = 'block';
+            if (decodedArea) decodedArea.value = text;
+            if (analyzeBtn) analyzeBtn.style.display = 'block';
+
+            const placeholder = document.getElementById('qrCamPlaceholder');
+            const statusText = document.getElementById('qrCamStatusText');
+            if (placeholder) placeholder.style.display = 'flex';
+            if (statusText) statusText.textContent = 'QR code detected! Analyzing receipt...';
+
+            const parsed = await analyzeQrReceipt(text);
+            applyAnalyzedSmsToRecordForm(parsed);
+        }
+
+        async function startQrCameraScanner() {
+            stopQrScanner();
+            const video = document.getElementById('qrVideo');
+            const placeholder = document.getElementById('qrCamPlaceholder');
+            const statusText = document.getElementById('qrCamStatusText');
+            const torchBtn = document.getElementById('qrTorchBtn');
+
+            if (placeholder) placeholder.style.display = 'flex';
+            if (statusText) statusText.textContent = 'Requesting camera access...';
+
+            if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+                if (statusText) statusText.textContent = 'Live camera unavailable here. Tap "Choose QR Image" below.';
+                return;
+            }
+
+            try {
+                qrMediaStream = await navigator.mediaDevices.getUserMedia({
+                    video: {
+                        facingMode: { ideal: 'environment' },
+                        width: { ideal: 1280 },
+                        height: { ideal: 720 }
+                    },
+                    audio: false
+                });
+                video.srcObject = qrMediaStream;
+                await video.play();
+                if (placeholder) placeholder.style.display = 'none';
+
+                // Check torch capability on active video track
+                try {
+                    const track = qrMediaStream.getVideoTracks()[0];
+                    const caps = track && track.getCapabilities ? track.getCapabilities() : {};
+                    if (caps && caps.torch && torchBtn) {
+                        torchBtn.style.display = 'inline-flex';
+                    }
+                } catch (_) {}
+
+                // Prepare native BarcodeDetector or jsQR fallback
+                let detector = null;
+                if ('BarcodeDetector' in window) {
+                    try {
+                        detector = new window.BarcodeDetector({ formats: ['qr_code'] });
+                    } catch (_) {
+                        detector = null;
+                    }
+                }
+                let jsQrFn = null;
+                if (!detector) {
+                    jsQrFn = await ensureJsQrLoaded();
+                }
+
+                const scanCanvas = document.createElement('canvas');
+                const scanCtx = scanCanvas.getContext('2d', { willReadFrequently: true });
+                let lastScanAt = 0;
+
+                const scanLoop = async (now) => {
+                    if (!qrMediaStream) return;
+                    if (now - lastScanAt >= 120 && !qrScanBusy && video.readyState >= video.HAVE_ENOUGH_DATA) {
+                        lastScanAt = now;
+                        qrScanBusy = true;
+                        try {
+                            if (detector) {
+                                const codes = await detector.detect(video);
+                                if (codes && codes.length > 0 && codes[0].rawValue) {
+                                    await handleDecodedQrPayload(codes[0].rawValue);
+                                    return;
+                                }
+                            } else if (jsQrFn) {
+                                const vw = video.videoWidth;
+                                const vh = video.videoHeight;
+                                if (vw > 0 && vh > 0) {
+                                    const maxSide = 720;
+                                    const scale = Math.min(1, maxSide / Math.max(vw, vh));
+                                    scanCanvas.width = Math.round(vw * scale);
+                                    scanCanvas.height = Math.round(vh * scale);
+                                    scanCtx.drawImage(video, 0, 0, scanCanvas.width, scanCanvas.height);
+                                    const imgData = scanCtx.getImageData(0, 0, scanCanvas.width, scanCanvas.height);
+                                    const code = jsQrFn(imgData.data, imgData.width, imgData.height, { inversionAttempts: 'attemptBoth' });
+                                    if (code && code.data) {
+                                        await handleDecodedQrPayload(code.data);
+                                        return;
+                                    }
+                                }
+                            }
+                        } catch (_) {}
+                        qrScanBusy = false;
+                    }
+                    qrScanRafId = requestAnimationFrame(scanLoop);
+                };
+
+                qrScanRafId = requestAnimationFrame(scanLoop);
+            } catch (err) {
+                stopQrScanner();
+                if (placeholder) placeholder.style.display = 'flex';
+                if (statusText) {
+                    statusText.textContent = 'Camera permission denied or unavailable. Tap "Choose QR Image" to scan from gallery.';
+                }
+            }
+        }
+
+        function openQrScanModal() {
+            const decodedWrap = document.getElementById('qrDecodedWrap');
+            const decodedArea = document.getElementById('qrDecodedText');
+            const analyzeBtn = document.getElementById('analyzeQrBtn');
+            if (decodedWrap) decodedWrap.style.display = 'none';
+            if (decodedArea) decodedArea.value = '';
+            if (analyzeBtn) analyzeBtn.style.display = 'none';
+            document.getElementById('qrScanModal').classList.add('open');
+            startQrCameraScanner();
+        }
+
+        async function decodeQrFromImageFile(file) {
+            if (!file) return;
+            stopQrScanner();
+            const placeholder = document.getElementById('qrCamPlaceholder');
+            const statusText = document.getElementById('qrCamStatusText');
+            if (placeholder) placeholder.style.display = 'flex';
+            if (statusText) statusText.textContent = 'Scanning QR code from image...';
+
+            try {
+                const dataUrl = await new Promise((resolve, reject) => {
+                    const r = new FileReader();
+                    r.onerror = () => reject(new Error('Could not read image'));
+                    r.onload = () => resolve(r.result);
+                    r.readAsDataURL(file);
+                });
+
+                const img = await new Promise((resolve, reject) => {
+                    const im = new Image();
+                    im.onerror = () => reject(new Error('Invalid image file'));
+                    im.onload = () => resolve(im);
+                    im.src = dataUrl;
+                });
+
+                // Try native BarcodeDetector first if supported
+                if ('BarcodeDetector' in window) {
+                    try {
+                        const detector = new window.BarcodeDetector({ formats: ['qr_code'] });
+                        const codes = await detector.detect(img);
+                        if (codes && codes.length > 0 && codes[0].rawValue) {
+                            await handleDecodedQrPayload(codes[0].rawValue);
+                            return;
+                        }
+                    } catch (_) {}
+                }
+
+                // Fallback to jsQR across full-resolution image canvas
+                const jsQrFn = await ensureJsQrLoaded();
+                const maxDim = 1400;
+                let w = img.width;
+                let h = img.height;
+                if (w > maxDim || h > maxDim) {
+                    const sc = maxDim / Math.max(w, h);
+                    w = Math.round(w * sc);
+                    h = Math.round(h * sc);
+                }
+                const canvas = document.createElement('canvas');
+                canvas.width = w;
+                canvas.height = h;
+                const ctx = canvas.getContext('2d');
+                ctx.drawImage(img, 0, 0, w, h);
+                const imgData = ctx.getImageData(0, 0, w, h);
+                const code = jsQrFn(imgData.data, imgData.width, imgData.height, { inversionAttempts: 'attemptBoth' });
+
+                if (code && code.data) {
+                    await handleDecodedQrPayload(code.data);
+                } else {
+                    if (statusText) statusText.textContent = 'No QR code found in that image. Try a clearer crop or start camera.';
+                    showToast('No QR code detected in image');
+                }
+            } catch (err) {
+                if (statusText) statusText.textContent = err && err.message ? err.message : 'Failed to scan QR image';
+                showToast(err && err.message ? err.message : 'Failed to scan QR image');
+            }
+        }
+
+        document.getElementById('closeQrScanModal').addEventListener('click', () => {
+            stopQrScanner();
+            document.getElementById('qrScanModal').classList.remove('open');
+        });
+
+        document.getElementById('qrScanModal').addEventListener('click', (e) => {
+            if (e.target.id === 'qrScanModal') {
+                stopQrScanner();
+                e.target.classList.remove('open');
+            }
+        });
+
+        document.getElementById('qrRestartCamBtn').addEventListener('click', () => {
+            startQrCameraScanner();
+        });
+
+        document.getElementById('qrPickImageBtn').addEventListener('click', () => {
+            const inp = document.getElementById('qrImageInput');
+            inp.value = '';
+            inp.click();
+        });
+
+        document.getElementById('qrImageInput').addEventListener('change', (e) => {
+            if (e.target.files && e.target.files[0]) {
+                decodeQrFromImageFile(e.target.files[0]);
+            }
+        });
+
+        document.getElementById('qrTorchBtn').addEventListener('click', async () => {
+            if (!qrMediaStream) return;
+            try {
+                const track = qrMediaStream.getVideoTracks()[0];
+                if (!track || !track.applyConstraints) return;
+                qrTorchOn = !qrTorchOn;
+                await track.applyConstraints({ advanced: [{ torch: qrTorchOn }] });
+            } catch (_) {
+                showToast('Flashlight not supported on this camera');
+            }
+        });
+
+        document.getElementById('analyzeQrBtn').addEventListener('click', async () => {
+            const txt = document.getElementById('qrDecodedText').value.trim();
+            if (!txt) {
+                showToast('No QR receipt data to analyze.');
+                return;
+            }
+            const parsed = await analyzeQrReceipt(txt);
+            applyAnalyzedSmsToRecordForm(parsed);
+        });
+
+        document.addEventListener('visibilitychange', () => {
+            if (document.visibilityState === 'hidden') {
+                stopQrScanner();
+            }
+        });
 
         document.getElementById('eventForm').addEventListener('submit', (e) => {
             e.preventDefault();
@@ -5827,7 +6551,7 @@
 
         // ---- Check for updates: compares builds, shows what's new, then refreshes the whole app ----
         // Keep APP_BUILD equal to the version number in CACHE_NAME inside sw.js
-        const APP_BUILD = 'v79';
+        const APP_BUILD = 'v80';
         function buildNum(v) { return parseInt(String(v || '').replace(/\D/g, ''), 10) || 0; }
         (function () { const el = document.getElementById('appVersionLabel'); if (el) el.textContent = APP_BUILD; })();
 

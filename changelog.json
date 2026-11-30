@@ -1,4 +1,8 @@
 {
+  "v80": [
+    "Added Scan QR Receipt option under the + button to scan QR code receipts via live camera or gallery QR image",
+    "Supports bank & wallet verification QR URLs (CBE, telebirr, Abyssinia, Awash, Dashen, M-PESA), EMVCo merchant QRs, and JSON/text receipt QRs with pre-save review"
+  ],
   "v79": [
     "Merged Manual Record, Scan SMS Receipt, and Paste SMS Receipt into a single option list under the + button"
   ],
