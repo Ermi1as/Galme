@@ -1,4 +1,8 @@
 {
+  "v81": [
+    "Fixed script syntax error that prevented buttons and modals from opening",
+    "Added Take Photo option inside Scan QR Receipt alongside Live Scan and Gallery image picker, plus dual-CDN QR decoder fallback"
+  ],
   "v80": [
     "Added Scan QR Receipt option under the + button to scan QR code receipts via live camera or gallery QR image",
     "Supports bank & wallet verification QR URLs (CBE, telebirr, Abyssinia, Awash, Dashen, M-PESA), EMVCo merchant QRs, and JSON/text receipt QRs with pre-save review"

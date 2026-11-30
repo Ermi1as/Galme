@@ -2650,6 +2650,7 @@
             <p style="font-size:0.82rem;color:var(--text-muted);margin-bottom:10px;">
                 Point your camera at a receipt QR code (CBE, telebirr, Abyssinia, POS receipt) or pick a QR code image from your gallery.
             </p>
+            <input type="file" id="qrCameraPhotoInput" accept="image/*" capture="environment" style="display:none;">
             <input type="file" id="qrImageInput" accept="image/*" style="display:none;">
             <div class="qr-viewfinder-wrap" id="qrViewfinderWrap">
                 <video id="qrVideo" playsinline muted autoplay></video>
@@ -2661,14 +2662,18 @@
                     <span id="qrCamStatusText">Starting camera...</span>
                 </div>
             </div>
-            <div class="qr-controls-row">
+            <div class="qr-controls-row" style="grid-template-columns: repeat(3, 1fr);">
                 <button type="button" class="qr-ctrl-btn" id="qrRestartCamBtn">
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
-                    <span>Start Camera</span>
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2" ry="2"/></svg>
+                    <span>Live Scan</span>
+                </button>
+                <button type="button" class="qr-ctrl-btn" id="qrTakePhotoBtn">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+                    <span>Take Photo</span>
                 </button>
                 <button type="button" class="qr-ctrl-btn" id="qrPickImageBtn">
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
-                    <span>Choose QR Image</span>
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+                    <span>Gallery</span>
                 </button>
             </div>
             <button type="button" class="qr-ctrl-btn" id="qrTorchBtn" style="display:none;width:100%;margin-bottom:10px;">
@@ -5303,19 +5308,39 @@
         let qrTorchOn = false;
         let jsQrLoadPromise = null;
 
+        function loadExternalScriptFallback(urls, globalCheck, errMsg) {
+            if (globalCheck()) return Promise.resolve(globalCheck());
+            return new Promise((resolve, reject) => {
+                let idx = 0;
+                const tryNext = () => {
+                    if (idx >= urls.length) {
+                        reject(new Error(errMsg));
+                        return;
+                    }
+                    const s = document.createElement('script');
+                    s.src = urls[idx++];
+                    s.async = true;
+                    s.onload = () => globalCheck() ? resolve(globalCheck()) : tryNext();
+                    s.onerror = () => tryNext();
+                    document.head.appendChild(s);
+                };
+                tryNext();
+            });
+        }
+
         function ensureJsQrLoaded() {
             if (window.jsQR) return Promise.resolve(window.jsQR);
             if (jsQrLoadPromise) return jsQrLoadPromise;
-            jsQrLoadPromise = new Promise((resolve, reject) => {
-                const s = document.createElement('script');
-                s.src = 'https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js';
-                s.async = true;
-                s.onload = () => window.jsQR ? resolve(window.jsQR) : reject(new Error('QR decoder failed to initialize'));
-                s.onerror = () => {
-                    jsQrLoadPromise = null;
-                    reject(new Error('Could not load QR decoder. Check connection or use native camera.'));
-                };
-                document.head.appendChild(s);
+            jsQrLoadPromise = loadExternalScriptFallback(
+                [
+                    'https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js',
+                    'https://unpkg.com/jsqr@1.4.0/dist/jsQR.js'
+                ],
+                () => window.jsQR,
+                'Could not load QR decoder. Check connection or try again.'
+            ).catch((e) => {
+                jsQrLoadPromise = null;
+                throw e;
             });
             return jsQrLoadPromise;
         }
@@ -5451,9 +5476,11 @@
 
         function detectAccountFromUrl(urlObj, fullStr) {
             const host = (urlObj.hostname || '').toLowerCase();
+            if (host.includes('cbebirr')) return 'CBE Birr';
             if (host.includes('cbe.com.et') || host.includes('combanketh')) return 'CBE';
             if (host.includes('ethiotelecom.et') || host.includes('telebirr')) return 'telebirr';
             if (host.includes('bankofabyssinia')) return 'Abyssinia';
+            if (host.includes('awashbirr')) return 'Awash Birr';
             if (host.includes('awashbank')) return 'Awash Bank';
             if (host.includes('dashenbank')) return 'Dashen Bank';
             if (host.includes('coopbank')) return 'Coop Bank';
@@ -5463,6 +5490,20 @@
             if (host.includes('zemenbank')) return 'Zemen Bank';
             if (host.includes('hibretbank')) return 'Hibret Bank (United)';
             if (host.includes('abaybank')) return 'Abay Bank';
+            if (host.includes('siinqeebank')) return 'Siinqee Bank';
+            if (host.includes('tsedeybank')) return 'Tsedey Bank';
+            if (host.includes('amharabank')) return 'Amhara Bank';
+            if (host.includes('enatbank')) return 'Enat Bank';
+            if (host.includes('bunnabank')) return 'Buna Bank';
+            if (host.includes('berhanbank')) return 'Berhan Bank';
+            if (host.includes('lionbank')) return 'Lion Bank';
+            if (host.includes('addisbank')) return 'Addis Bank';
+            if (host.includes('ahadubank')) return 'Ahadu Bank';
+            if (host.includes('zamzambank')) return 'ZamZam Bank';
+            if (host.includes('hijrabank')) return 'Hijra Bank';
+            if (host.includes('kacha')) return 'Kacha';
+            if (host.includes('hellocash')) return 'HelloCash';
+            if (host.includes('amole')) return 'Amole';
             if (host.includes('mpesa') || host.includes('safaricom')) return 'M-PESA';
             return detectSmsAccount(fullStr);
         }
@@ -5503,9 +5544,7 @@
                                 fetchedParsed.account = detectAccountFromUrl(urlObj, payload);
                             }
                             fetchedParsed.receiptUrl = payload;
-                            fetchedParsed.rawText = payload + '
-
-' + stripped.slice(0, 400);
+                            fetchedParsed.rawText = payload + '\n\n' + stripped.slice(0, 400);
                             fetchedParsed.sourceTag = 'QR';
                             return fetchedParsed;
                         }
@@ -5570,8 +5609,7 @@
             }
             // Extract Merchant / Store header on first line if POS receipt has no From/To
             if (smsParsed.note.endsWith('via SMS')) {
-                const firstLine = payload.split('
-').map(l => l.trim()).find(l => l.length >= 3 && !/^(?:receipt|invoice|tax|tin|date|tel)/i.test(l));
+                const firstLine = payload.split(/\r?\n/).map(l => l.trim()).find(l => l.length >= 3 && !/^(?:receipt|invoice|tax|tin|date|tel)/i.test(l));
                 if (firstLine && firstLine.length <= 42) {
                     smsParsed.note = 'To ' + firstLine;
                 } else {
@@ -5628,6 +5666,8 @@
                     },
                     audio: false
                 });
+                video.muted = true;
+                video.setAttribute('playsinline', '');
                 video.srcObject = qrMediaStream;
                 await video.play();
                 if (placeholder) placeholder.style.display = 'none';
@@ -5803,6 +5843,18 @@
         });
 
         document.getElementById('qrImageInput').addEventListener('change', (e) => {
+            if (e.target.files && e.target.files[0]) {
+                decodeQrFromImageFile(e.target.files[0]);
+            }
+        });
+
+        document.getElementById('qrTakePhotoBtn').addEventListener('click', () => {
+            const inp = document.getElementById('qrCameraPhotoInput');
+            inp.value = '';
+            inp.click();
+        });
+
+        document.getElementById('qrCameraPhotoInput').addEventListener('change', (e) => {
             if (e.target.files && e.target.files[0]) {
                 decodeQrFromImageFile(e.target.files[0]);
             }
@@ -6551,7 +6603,7 @@
 
         // ---- Check for updates: compares builds, shows what's new, then refreshes the whole app ----
         // Keep APP_BUILD equal to the version number in CACHE_NAME inside sw.js
-        const APP_BUILD = 'v80';
+        const APP_BUILD = 'v81';
         function buildNum(v) { return parseInt(String(v || '').replace(/\D/g, ''), 10) || 0; }
         (function () { const el = document.getElementById('appVersionLabel'); if (el) el.textContent = APP_BUILD; })();
 
