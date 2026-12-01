@@ -3289,8 +3289,10 @@
         function mergeRecordsById(localArr, remoteArr, deletedSet = new Set(), checkLegacyPurge = false) {
             const map = new Map();
             const collect = (arr, preferExisting) => {
-                (Array.isArray(arr) ? arr : []).forEach(item => {
-                    if (!item || item.id == null) return;
+                (Array.isArray(arr) ? arr : []).forEach(rawItem => {
+                    if (!rawItem || rawItem.id == null) return;
+                    const item = checkLegacyPurge ? sanitizeRecordItem(rawItem) : rawItem;
+                    if (!item) return;
                     const idStr = String(item.id);
                     if (deletedSet.has(idStr)) return;
                     if (checkLegacyPurge && isPurgedLegacyRecord(item)) {
@@ -4355,6 +4357,42 @@
             return e ? `${ETH_MONTHS[e.month - 1]} ${e.day}, ${e.year}` : '';
         }
 
+        function resolveRecordIsoDate(rec) {
+            if (!rec || typeof rec !== 'object') return todayIso();
+            const rawIso = String(rec.isoDate || rec.date || '').trim();
+            if (/^\d{4}-\d{2}-\d{2}/.test(rawIso)) return rawIso.slice(0, 10);
+            const parsed = rawIso ? Date.parse(rawIso) : NaN;
+            if (Number.isFinite(parsed)) {
+                const d = new Date(parsed);
+                return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+            }
+            const idNum = Number(rec.id);
+            if (Number.isFinite(idNum) && idNum > 1000000000000 && idNum < 4102444800000) {
+                const d = new Date(idNum);
+                return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+            }
+            return todayIso();
+        }
+
+        function sanitizeRecordItem(item) {
+            if (!item || typeof item !== 'object') return null;
+            const clean = Object.assign({}, item);
+            const iso = resolveRecordIsoDate(clean);
+            clean.isoDate = iso;
+            const rawEth = String(clean.ethDate || '').trim();
+            clean.ethDate = (rawEth && rawEth !== 'undefined' && rawEth !== 'null') ? rawEth : formatEthiopian(iso);
+            const rawCat = String(clean.category || '').trim();
+            clean.category = (rawCat && rawCat !== 'undefined' && rawCat !== 'null') ? rawCat : (clean.type === 'income' ? 'Other' : 'Others');
+            const rawNote = String(clean.note || '').trim();
+            clean.note = (rawNote && rawNote !== 'undefined' && rawNote !== 'null') ? rawNote : (clean.account || 'Cash');
+            const rawAcc = String(clean.account || '').trim();
+            clean.account = (rawAcc && rawAcc !== 'undefined' && rawAcc !== 'null') ? rawAcc : 'Cash';
+            const amt = Number(clean.amount);
+            clean.amount = Number.isFinite(amt) ? amt : 0;
+            return clean;
+        }
+
+
         function formatMoney(val) {
             if (hideBalances) return '••••••';
             return Number(val).toLocaleString('en-US', {
@@ -4499,7 +4537,9 @@
             } else {
                 filteredBudget.forEach(rec => {
                     const isInc = rec.type === 'income';
-                    const dateDisplay = settings.ethCal ? (formatEthiopian(rec.isoDate) || rec.ethDate || rec.isoDate) : rec.isoDate;
+                    const safeIso = resolveRecordIsoDate(rec);
+                    const rawEth = (rec.ethDate && rec.ethDate !== 'undefined' && rec.ethDate !== 'null') ? rec.ethDate : '';
+                    const dateDisplay = settings.ethCal ? (formatEthiopian(safeIso) || rawEth || safeIso) : safeIso;
                     const card = document.createElement('div');
                     card.className = 'record-card';
                     card.innerHTML = `
@@ -6452,7 +6492,9 @@
         function exportCsv() {
             const rows = [['ID', 'Type', 'Category', 'Note', 'Amount', 'EthiopianDate', 'ISODate']];
             records.forEach(r => {
-                rows.push([r.id, r.type, `"${r.category}"`, `"${r.note.replace(/"/g, '""')}"`, r.amount, `"${r.ethDate}"`, r.isoDate]);
+                const safeIso = resolveRecordIsoDate(r);
+                const safeEth = formatEthiopian(safeIso) || ((r.ethDate && r.ethDate !== 'undefined') ? r.ethDate : safeIso);
+                rows.push([r.id, r.type, `"${r.category || 'Others'}"`, `"${String(r.note || '').replace(/"/g, '""')}"`, r.amount, `"${safeEth}"`, safeIso]);
             });
             const blob = new Blob([rows.map(r => r.join(',')).join('\n')], { type: 'text/csv;charset=utf-8;' });
             const url = URL.createObjectURL(blob);
@@ -6905,7 +6947,11 @@
             return { from: st.from, to: st.to };
         }
         function stmMoney(n) { return Number(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
-        function stmDateText(r) { return settings.ethCal ? (formatEthiopian(r.isoDate) || r.ethDate || r.isoDate) : r.isoDate; }
+        function stmDateText(r) {
+            const safeIso = resolveRecordIsoDate(r);
+            const rawEth = (r && r.ethDate && r.ethDate !== 'undefined' && r.ethDate !== 'null') ? r.ethDate : '';
+            return settings.ethCal ? (formatEthiopian(safeIso) || rawEth || safeIso) : safeIso;
+        }
 
         // Oldest first (statement order)
         function stmFiltered(st) {
@@ -7175,7 +7221,7 @@
 
         // ---- Check for updates: silently refreshes caches & service worker, then shows Updated ----
         // Keep APP_BUILD equal to the version number in CACHE_NAME inside sw.js
-        const APP_BUILD = 'v97';
+        const APP_BUILD = 'v98';
         function buildNum(v) { return parseInt(String(v || '').replace(/\D/g, ''), 10) || 0; }
         (function () { const el = document.getElementById('appVersionLabel'); if (el) el.textContent = APP_BUILD; })();
 
