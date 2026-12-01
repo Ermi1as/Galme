@@ -1,0 +1,11 @@
+// In MainActivity.kt (package com.bkledger.app):
+// 1. Request runtime SMS + Notification permissions on launch:
+//    ActivityCompat.requestPermissions(this, arrayOf(
+//        android.Manifest.permission.RECEIVE_SMS,
+//        android.Manifest.permission.READ_SMS,
+//        android.Manifest.permission.POST_NOTIFICATIONS
+//    ), 101)
+//
+// 2. Attach your WebView when initialized and onPageFinished:
+//    SmsTransactionReceiver.activeWebView = webView
+//    SmsTransactionReceiver.flushToWebView(this, webView)

@@ -1,4 +1,56 @@
 {
+  "v97": [
+    "Added Auto-Capture SMS engine (window.onNativeSmsReceived) and Settings -> Preferences toggle to automatically parse incoming bank/mobile money SMS transactions, skip duplicates, and save new records without copy-paste"
+  ],
+  "v96": [
+    "Updated duplicate check to compare both receipt number and amount together: accepts if either differs, and rejects with 'This receipt is already saved.' only when both match"
+  ],
+  "v95": [
+    "Updated duplicate receipt alert message to clean, grammatically correct phrasing: 'This receipt is already saved.'"
+  ],
+  "v94": [
+    "Prevented duplicate receipt and record entries across SMS, QR, photo OCR, manual entry, and imports so each receipt is saved only once and shows 'its already saved' if submitted again"
+  ],
+  "v93": [
+    "Tapping Check for Updates now silently refreshes the app without 'Refreshing' messages and displays 'Updated' on screen"
+  ],
+  "v92": [
+    "Removed the subtitle below Notifications in Settings -> Preferences for a clean single-line layout matching Use Ethiopian Calendar"
+  ],
+  "v91": [
+    "Renamed 'Push Notifications' to 'Notifications' across all languages in Settings -> Preferences",
+    "Connected all app notification systems: instant Event Announcements when creating events, Upcoming Event Reminders (Today, Tomorrow, and 3-Day notice), App Update Announcements, Evening Daily Bookkeeping Reminders, Low/Negative Balance Alerts, and Weekly CSV Backup Reminders"
+  ],
+  "v90": [
+    "Removed the Test button beside the Push Notifications toggle in Settings -> Preferences for a cleaner layout"
+  ],
+  "v89": [
+    "Permanent record & event deletion: deleted IDs are now synced to cloud storage (settings._deletedIds) so deleted items never reappear after refresh, update, or device switch",
+    "Permanently purged the 5 recurring legacy sample records and added queued cloud sync so deletions made during active syncs are never overwritten"
+  ],
+  "v88": [
+    "Restored Push Notifications toggle under Preferences (right below Use Ethiopian Calendar) across all browsers and Android APK/WebView",
+    "Added instant confirmation & Test notification button plus automatic event reminder notifications"
+  ],
+  "v87": [
+    "Restored previous layout, visual cards, rendering, and service worker behavior",
+    "Minor fixes: clean form reset when switching from SMS/QR review to Manual Add, case-insensitive account note deduplication, string-safe ID deletion, and clearer EmailJS Template ID guidance"
+  ],
+  "v85": [
+    "Updated EmailJS Service ID to service_44bl0ou"
+  ],
+  "v84": [
+    "Updated EmailJS public key and private key (accessToken) for OTP verification emails"
+  ],
+  "v83": [
+    "Updated EmailJS public key and private key (accessToken) configuration for OTP verification emails"
+  ],
+  "v82": [
+    "Reordered Add Record options in a 2x2 row-and-column grid: Paste SMS first, Manual Add second, From Screenshot third, and QR Code Scan fourth",
+    "Added Daily report tab alongside Weekly, Monthly, and Yearly on the Report screen",
+    "Replaced dark OS dropdown popups in Search & Statement with a static white liquid background picker",
+    "Added Today and This Month quick date filters alongside Last 180 Days in Search & Statement"
+  ],
   "v81": [
     "Fixed script syntax error that prevented buttons and modals from opening",
     "Added Take Photo option inside Scan QR Receipt alongside Live Scan and Gallery image picker, plus dual-CDN QR decoder fallback"
