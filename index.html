@@ -490,6 +490,81 @@
             gap: 10px;
         }
 
+
+        /* Record Details Sheet (Tap any record card to inspect full details) */
+        .record-card { cursor: pointer; transition: transform 0.12s, background 0.15s; }
+        .record-card:active { transform: scale(0.99); }
+        .rec-detail-hero {
+            text-align: center;
+            padding: 14px 12px 16px;
+            border-radius: 16px;
+            background: var(--bg);
+            border: 1px solid var(--border);
+            margin-bottom: 12px;
+        }
+        .rec-detail-badge {
+            display: inline-block;
+            padding: 4px 11px;
+            border-radius: 999px;
+            font-size: 0.74rem;
+            font-weight: 800;
+            letter-spacing: 0.03em;
+            text-transform: uppercase;
+            margin-bottom: 6px;
+        }
+        .rec-detail-badge.income { background: rgba(22, 163, 74, 0.14); color: var(--income); }
+        .rec-detail-badge.expense { background: rgba(220, 38, 38, 0.14); color: var(--expense); }
+        .rec-detail-amt {
+            font-size: 1.55rem;
+            font-weight: 800;
+            letter-spacing: -0.02em;
+        }
+        .rec-detail-grid {
+            display: flex;
+            flex-direction: column;
+            border-radius: 14px;
+            border: 1px solid var(--border);
+            background: var(--bg);
+            overflow: hidden;
+            margin-bottom: 12px;
+        }
+        .rec-detail-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            gap: 12px;
+            padding: 11px 13px;
+            border-bottom: 1px solid var(--border);
+            font-size: 0.86rem;
+        }
+        .rec-detail-row:last-child { border-bottom: none; }
+        .rec-detail-lbl {
+            color: var(--text-muted);
+            font-weight: 600;
+            flex-shrink: 0;
+        }
+        .rec-detail-val {
+            color: var(--text);
+            font-weight: 700;
+            text-align: right;
+            word-break: break-word;
+            overflow-wrap: anywhere;
+        }
+        .rec-detail-raw {
+            padding: 10px 12px;
+            border-radius: 12px;
+            background: var(--bg);
+            border: 1px solid var(--border);
+            font-size: 0.78rem;
+            line-height: 1.45;
+            color: var(--text-muted);
+            white-space: pre-wrap;
+            word-break: break-word;
+            max-height: 120px;
+            overflow-y: auto;
+            margin-bottom: 12px;
+        }
+
         .record-card {
             background: var(--card-bg);
             border-radius: 16px;
@@ -2988,6 +3063,18 @@
         </div>
     </div>
 
+
+    <!-- MODAL: RECORD DETAILS INSPECTOR -->
+    <div class="modal-overlay" id="recordDetailsModal">
+        <div class="modal-sheet">
+            <div class="modal-head">
+                <h3>Record Details</h3>
+                <button class="close-modal" id="closeRecordDetailsModal">&times;</button>
+            </div>
+            <div id="recordDetailsBody"></div>
+        </div>
+    </div>
+
     <!-- PIN LOCK OVERLAY -->
     <div class="pin-overlay" id="pinOverlay">
         <h2>Bookkeeping Ledger</h2>
@@ -3288,6 +3375,7 @@
 
         function mergeRecordsById(localArr, remoteArr, deletedSet = new Set(), checkLegacyPurge = false) {
             const map = new Map();
+            const seenContentKeys = new Set();
             const collect = (arr, preferExisting) => {
                 (Array.isArray(arr) ? arr : []).forEach(rawItem => {
                     if (!rawItem || rawItem.id == null) return;
@@ -3298,6 +3386,15 @@
                     if (checkLegacyPurge && isPurgedLegacyRecord(item)) {
                         deletedSet.add(idStr);
                         return;
+                    }
+                    if (checkLegacyPurge) {
+                        const ref = getRecordRefCode(item, '');
+                        const amt = Number(item.amount || 0).toFixed(2);
+                        const cKey = ref ? `ref:${ref}|${amt}` : `sig:${item.type}|${(item.account||'').toLowerCase()}|${amt}|${item.isoDate}|${(item.note||'').toLowerCase()}`;
+                        if (!map.has(idStr) && seenContentKeys.has(cKey)) {
+                            return;
+                        }
+                        seenContentKeys.add(cKey);
                     }
                     if (!preferExisting || !map.has(idStr)) {
                         map.set(idStr, item);
@@ -4525,6 +4622,10 @@
                             </button>
                         </div>
                     `;
+                    card.addEventListener('click', (e) => {
+                        if (e.target.closest('.trash-btn')) return;
+                        openRecordDetails(rec.id);
+                    });
                     recentList.appendChild(card);
                 });
             }
@@ -4557,6 +4658,10 @@
                             </button>
                         </div>
                     `;
+                    card.addEventListener('click', (e) => {
+                        if (e.target.closest('.trash-btn')) return;
+                        openRecordDetails(rec.id);
+                    });
                     budgetList.appendChild(card);
                 });
             }
@@ -4712,6 +4817,95 @@
             renderEvents();
             showToast('Event removed');
         }
+
+        function openRecordDetails(id) {
+            const rec = records.find(r => String(r.id) === String(id));
+            if (!rec) return;
+            const clean = sanitizeRecordItem(rec) || rec;
+            const isInc = clean.type === 'income';
+            const typeLabel = isInc ? 'Income (+)' : 'Expense (-)';
+            const accountLabel = clean.account || 'Cash';
+            const categoryLabel = clean.category || (isInc ? 'Other' : 'Others');
+            const noteLabel = clean.note || '-';
+            const safeIso = resolveRecordIsoDate(clean);
+            const ethLabel = formatEthiopian(safeIso) || clean.ethDate || '-';
+            const refCode = getRecordRefCode(clean, '') || clean.receiptRef || '';
+            const idNum = Number(clean.id);
+            const timeRecorded = (Number.isFinite(idNum) && idNum > 1000000000000 && idNum < 4102444800000)
+                ? new Date(idNum).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+                : '';
+            const sign = isInc ? '+ ' : '- ';
+            const amtFormatted = sign + Number(clean.amount || 0).toLocaleString('en-US', {
+                minimumFractionDigits: 2,
+                maximumFractionDigits: 2
+            }) + ' ' + settings.currency;
+
+            const body = document.getElementById('recordDetailsBody');
+            body.innerHTML = `
+                <div class="rec-detail-hero">
+                    <div class="rec-detail-badge ${isInc ? 'income' : 'expense'}">${escapeHtml(typeLabel)}</div>
+                    <div class="rec-detail-amt ${isInc ? 'amount-pos' : 'amount-neg'}">${escapeHtml(amtFormatted)}</div>
+                </div>
+                <div class="rec-detail-grid">
+                    <div class="rec-detail-row">
+                        <span class="rec-detail-lbl">Account</span>
+                        <span class="rec-detail-val">${escapeHtml(accountLabel)}</span>
+                    </div>
+                    <div class="rec-detail-row">
+                        <span class="rec-detail-lbl">Type</span>
+                        <span class="rec-detail-val">${escapeHtml(isInc ? 'Income' : 'Expense')}</span>
+                    </div>
+                    <div class="rec-detail-row">
+                        <span class="rec-detail-lbl">Category</span>
+                        <span class="rec-detail-val">${escapeHtml(categoryLabel)}</span>
+                    </div>
+                    <div class="rec-detail-row">
+                        <span class="rec-detail-lbl">Note / Description</span>
+                        <span class="rec-detail-val">${escapeHtml(noteLabel)}</span>
+                    </div>
+                    <div class="rec-detail-row">
+                        <span class="rec-detail-lbl">Ethiopian Date</span>
+                        <span class="rec-detail-val">${escapeHtml(ethLabel)}</span>
+                    </div>
+                    <div class="rec-detail-row">
+                        <span class="rec-detail-lbl">Gregorian Date</span>
+                        <span class="rec-detail-val">${escapeHtml(safeIso)}${timeRecorded ? ' • ' + escapeHtml(timeRecorded) : ''}</span>
+                    </div>
+                    ${refCode ? `
+                    <div class="rec-detail-row">
+                        <span class="rec-detail-lbl">Reference / Txn ID</span>
+                        <span class="rec-detail-val" style="text-transform:uppercase;">${escapeHtml(refCode)}</span>
+                    </div>` : ''}
+                </div>
+                ${clean.receiptRaw ? `
+                    <div style="font-size:0.78rem;font-weight:700;color:var(--text-muted);margin-bottom:5px;">Original SMS / Receipt Text</div>
+                    <div class="rec-detail-raw">${escapeHtml(clean.receiptRaw)}</div>
+                ` : ''}
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+                    <button type="button" class="secondary-btn" id="detailDeleteBtn" style="margin:0;color:#dc2626;">Delete Record</button>
+                    <button type="button" class="submit-btn" id="detailCloseBtn" style="margin:0;">Close</button>
+                </div>
+            `;
+
+            const modal = document.getElementById('recordDetailsModal');
+            modal.classList.add('open');
+
+            document.getElementById('detailCloseBtn').onclick = () => modal.classList.remove('open');
+            document.getElementById('detailDeleteBtn').onclick = async () => {
+                modal.classList.remove('open');
+                await deleteRecord(clean.id);
+            };
+        }
+
+        document.getElementById('closeRecordDetailsModal').addEventListener('click', () => {
+            document.getElementById('recordDetailsModal').classList.remove('open');
+        });
+        document.getElementById('recordDetailsModal').addEventListener('click', (e) => {
+            if (e.target.id === 'recordDetailsModal') {
+                e.target.classList.remove('open');
+            }
+        });
+
 
         // Drawer & Navigation Controls
         function openDrawer() {
@@ -5093,33 +5287,55 @@
                 .trim();
         }
 
+        function normalizeRefToken(code) {
+            return String(code || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+        }
+
         function extractReceiptReferenceCode(raw) {
             const txt = String(raw || '');
             if (!txt) return '';
+
+            // 1. Check receipt/verification URLs first (e.g. apps.cbe.com.et:100/?id=FT26335XXXX or ?trx=...)
+            const urlMatch = txt.match(/https?:\/\/[^\s"'<>]+/i);
+            if (urlMatch) {
+                try {
+                    const u = new URL(urlMatch[0]);
+                    for (const key of ['id', 'trx', 'txnid', 'transactionid', 'ref', 'reference', 'receipt', 'ft']) {
+                        const val = u.searchParams.get(key);
+                        if (val && val.trim().length >= 5) {
+                            // CBE URLs often append account suffix after FT code, e.g., FT26335ABCD12345 -> extract FT code if present
+                            const ftInParam = val.match(/(ft[0-9a-z]{8,14})/i);
+                            if (ftInParam) return normalizeRefToken(ftInParam[1]);
+                            return normalizeRefToken(val);
+                        }
+                    }
+                    const segs = u.pathname.split('/').filter(Boolean);
+                    const last = segs[segs.length - 1] || '';
+                    if (/^[a-z0-9_-]{6,32}$/i.test(last) && !/^(?:receipt|slip|verify|index|view|en|am)$/i.test(last)) {
+                        return normalizeRefToken(last);
+                    }
+                } catch (_) {}
+            }
+
+            // 2. Explicit CBE FT reference codes (e.g., FT26335XXXXX) anywhere in text
+            const cbeFtMatch = txt.match(/\b(FT[0-9A-Z]{8,16})\b/i);
+            if (cbeFtMatch && cbeFtMatch[1]) {
+                return normalizeRefToken(cbeFtMatch[1]);
+            }
+
+            // 3. Generic bank/wallet reference patterns
             const patterns = [
-                /\b(?:ft|txn|txnid|trx|ref|reference|receipt(?:\s*no|\s*#)?|invoice(?:\s*no|\s*#)?)\s*[:#\-]?\s*([a-z0-9]{5,30})\b/gi,
-                /\b(ft[0-9a-z]{6,20})\b/gi
+                /\b(?:ft|txn|txnid|trx|ref(?:erence)?(?:\s*no\.?|\s*number|\s*#)?|receipt(?:\s*no\.?|\s*#)?|invoice(?:\s*no\.?|\s*#)?|transaction\s*(?:id|no\.?|number)?)\s*(?:is|:|#|-)?\s*([a-z0-9]{5,30})\b/gi,
+                /^([a-z0-9]{8,16})\s+confirmed\b/im
             ];
             for (const pat of patterns) {
                 let m;
                 while ((m = pat.exec(txt)) !== null) {
-                    const code = String(m[1] || '').toLowerCase();
-                    if (code && !/^(?:birr|etb|amount|total|date|paid|received|debit|credit|sms|qr|receipt)$/i.test(code)) {
+                    const code = normalizeRefToken(m[1]);
+                    if (code && code.length >= 5 && !/^(?:birr|etb|amount|total|date|paid|received|debit|credit|sms|qr|receipt|number|your|with|from|into)$/i.test(code)) {
                         return code;
                     }
                 }
-            }
-            if (/^https?:\/\//i.test(txt.trim())) {
-                try {
-                    const u = new URL(txt.trim());
-                    const qp = u.searchParams.get('id') || u.searchParams.get('trx') || u.searchParams.get('txnid') || u.searchParams.get('ref') || u.searchParams.get('reference') || u.searchParams.get('receipt');
-                    if (qp && qp.trim().length >= 4) return qp.trim().toLowerCase();
-                    const segs = u.pathname.split('/').filter(Boolean);
-                    const last = segs[segs.length - 1] || '';
-                    if (/^[a-z0-9_-]{5,32}$/i.test(last) && !/^(?:receipt|slip|verify|index|view)$/i.test(last)) {
-                        return last.toLowerCase();
-                    }
-                } catch (_) {}
             }
             return '';
         }
@@ -5128,7 +5344,7 @@
             const na = Number(a);
             const nb = Number(b);
             if (!Number.isFinite(na) || !Number.isFinite(nb) || na <= 0 || nb <= 0) return false;
-            return Math.abs(na - nb) < 0.005;
+            return Math.abs(na - nb) < 0.01;
         }
 
         function getRecordRefCode(recLike, rawReceiptText = '') {
@@ -5136,7 +5352,16 @@
             return extractReceiptReferenceCode(rawReceiptText)
                 || extractReceiptReferenceCode(recLike.receiptRaw || '')
                 || extractReceiptReferenceCode(recLike.note || '')
-                || String(recLike.receiptRef || '').trim().toLowerCase();
+                || normalizeRefToken(recLike.receiptRef || '');
+        }
+
+        function normalizeSmsBodyForDedup(raw) {
+            return String(raw || '')
+                .toLowerCase()
+                .replace(/^(?:cbe|commercial\s+bank\s+of\s+ethiopia|telebirr|abyssinia|awash\s*bank|dashen\s*bank|coop\s*bank|m-?pesa|sms)\s*[:\-]\s*/i, '')
+                .replace(/https?:\/\/[^\s]+/gi, ' ')
+                .replace(/\s+/g, ' ')
+                .trim();
         }
 
         function buildReceiptFingerprint(recLike, rawReceiptText = '') {
@@ -5152,7 +5377,7 @@
                 return `refamt:${refCode}|${amt}`;
             }
 
-            const normRaw = normalizeReceiptFingerprintText(rawReceiptText);
+            const normRaw = normalizeSmsBodyForDedup(rawReceiptText);
             if (normRaw && normRaw.length >= 12) {
                 return `rawamt:${normRaw.slice(0, 220)}|${amt}`;
             }
@@ -5173,51 +5398,57 @@
             const candAmt = Number(candidateRec.amount || 0);
             const hasCandAmt = Number.isFinite(candAmt) && candAmt > 0;
             const candType = String(candidateRec.type || '').trim().toLowerCase();
+            const candAcc = String(candidateRec.account || '').trim().toLowerCase();
             const candFp = buildReceiptFingerprint(candidateRec, rawReceiptText);
-            const normCandRaw = normalizeReceiptFingerprintText(rawReceiptText);
+            const normCandRaw = normalizeSmsBodyForDedup(rawReceiptText);
+            const candDate = String(candidateRec.isoDate || todayIso()).trim();
 
             for (const existing of records) {
                 if (!existing) continue;
                 const exAmt = Number(existing.amount || 0);
                 const exRef = getRecordRefCode(existing, '');
-                const normExRaw = normalizeReceiptFingerprintText(existing.receiptRaw || '');
+                const normExRaw = normalizeSmsBodyForDedup(existing.receiptRaw || '');
+                const exType = String(existing.type || '').trim().toLowerCase();
+                const exAcc = String(existing.account || '').trim().toLowerCase();
+                const exDate = String(existing.isoDate || '').trim();
 
-                // Primary rule: compare BOTH receipt number AND amount; accept if either differs, reject as already saved only when BOTH match
-                if (candRef && exRef) {
-                    if (candRef === exRef && hasCandAmt && amountsMatch(candAmt, exAmt)) {
+                // 1. Reference Code + Amount match (handles prefix/exact FT code matches like FT26335XXXX)
+                if (candRef && exRef && hasCandAmt && amountsMatch(candAmt, exAmt)) {
+                    if (candRef === exRef || candRef.startsWith(exRef) || exRef.startsWith(candRef)) {
                         return existing;
                     }
-                    continue;
                 }
 
-                // Fallback when no receipt number exists on either side: compare full receipt text + amount or exact transaction details + amount
-                if (normCandRaw && normCandRaw.length >= 12 && normExRaw && normExRaw.length >= 12) {
-                    if (normCandRaw === normExRaw && hasCandAmt && amountsMatch(candAmt, exAmt)) {
+                // 2. Normalized SMS body match (ignoring sender prefix & tracking URL differences) + Amount
+                if (normCandRaw && normCandRaw.length >= 16 && normExRaw && normExRaw.length >= 16 && hasCandAmt && amountsMatch(candAmt, exAmt)) {
+                    if (normCandRaw === normExRaw || normCandRaw.includes(normExRaw.slice(0, 70)) || normExRaw.includes(normCandRaw.slice(0, 70))) {
                         return existing;
                     }
-                    continue;
                 }
 
+                // 3. Fingerprint match
                 const exFp = buildReceiptFingerprint(existing, existing.receiptRaw || '');
                 if (candFp && exFp && candFp === exFp) {
                     return existing;
                 }
 
-                const exType = String(existing.type || '').trim().toLowerCase();
-                const exNote = String(existing.note || '').trim().toLowerCase();
-                const candNote = String(candidateRec.note || '').trim().toLowerCase();
-                const exDate = String(existing.isoDate || '').trim();
-                const candDate = String(candidateRec.isoDate || todayIso()).trim();
+                // 4. Same Bank/Wallet + Same Type + Same Amount + Same Date + Short time window (catches dual CBE SMS alerts where one has FT code and one is a balance alert)
                 if (
-                    exType === candType &&
-                    hasCandAmt &&
-                    amountsMatch(candAmt, exAmt) &&
-                    exNote &&
-                    candNote &&
-                    exNote === candNote &&
-                    exDate === candDate
+                    candAcc && exAcc && candAcc === exAcc &&
+                    candType === exType &&
+                    hasCandAmt && amountsMatch(candAmt, exAmt) &&
+                    candDate === exDate
                 ) {
-                    return existing;
+                    const exTs = Number(existing.id || 0);
+                    const nowTs = Number(candidateRec.id || Date.now());
+                    if (exTs > 1000000000000 && Math.abs(nowTs - exTs) < 5 * 60 * 1000) {
+                        return existing;
+                    }
+                    const exNote = String(existing.note || '').trim().toLowerCase();
+                    const candNote = String(candidateRec.note || '').trim().toLowerCase();
+                    if (exNote && candNote && exNote === candNote) {
+                        return existing;
+                    }
                 }
             }
             return null;
@@ -7170,7 +7401,7 @@
             box.innerHTML = shown.map(r => {
                 const inc = r.type === 'income';
                 const sub = [stmDateText(r), r.account || 'Cash', r.note].filter(Boolean).map(escapeHtml).join(' \u2022 ');
-                return `<div class="stm-row"><div><div class="t">${escapeHtml(r.category)}</div><div class="s">${sub}</div></div><div class="a ${inc ? 'amount-pos' : 'amount-neg'}">${inc ? '+' : '-'}${stmMoney(r.amount)}</div></div>`;
+                return `<div class="stm-row" onclick="openRecordDetails(${Number(r.id)})" style="cursor:pointer;"><div><div class="t">${escapeHtml(r.category)}</div><div class="s">${sub}</div></div><div class="a ${inc ? 'amount-pos' : 'amount-neg'}">${inc ? '+' : '-'}${stmMoney(r.amount)}</div></div>`;
             }).join('') + (list.length > shown.length ? `<div class="stm-empty">Showing latest ${shown.length} of ${list.length}. The download includes all ${list.length}.</div>` : '');
         }
         function renderStatement() {
@@ -7221,7 +7452,7 @@
 
         // ---- Check for updates: silently refreshes caches & service worker, then shows Updated ----
         // Keep APP_BUILD equal to the version number in CACHE_NAME inside sw.js
-        const APP_BUILD = 'v98';
+        const APP_BUILD = 'v99';
         function buildNum(v) { return parseInt(String(v || '').replace(/\D/g, ''), 10) || 0; }
         (function () { const el = document.getElementById('appVersionLabel'); if (el) el.textContent = APP_BUILD; })();
 
@@ -7722,10 +7953,20 @@
                 isoDate
             };
 
-            // Duplicate check: compares receipt reference + amount (skips if already saved)
+            // Burst-deduplication guard for dual-SIM / repeated Android SMS broadcasts
+            window._recentSmsHashes = window._recentSmsHashes || new Map();
+            const burstKey = `${account.toLowerCase()}|${candidate.type}|${amt.toFixed(2)}|${extractReceiptReferenceCode(rawText) || normalizeSmsBodyForDedup(rawText).slice(0, 80)}`;
+            const lastSeenAt = window._recentSmsHashes.get(burstKey) || 0;
+            if (Date.now() - lastSeenAt < 30000) {
+                return { status: 'duplicate_burst_skipped' };
+            }
+
+            // Duplicate check against all saved records
             if (findExistingDuplicateRecord(candidate, rawText)) {
+                window._recentSmsHashes.set(burstKey, Date.now());
                 return { status: 'duplicate_skipped' };
             }
+            window._recentSmsHashes.set(burstKey, Date.now());
 
             const refCode = extractReceiptReferenceCode(rawText) || extractReceiptReferenceCode(note);
             const fp = buildReceiptFingerprint(candidate, rawText);
