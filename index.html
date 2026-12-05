@@ -5016,12 +5016,34 @@
             document.getElementById('smsScanModal').classList.add('open');
         });
 
+        function clearReceiptInputs() {
+            const pasteTa = document.getElementById('smsPasteTextarea');
+            if (pasteTa) pasteTa.value = '';
+            const scanTa = document.getElementById('smsScanExtractedText');
+            if (scanTa) scanTa.value = '';
+            const qrTa = document.getElementById('qrDecodedText');
+            if (qrTa) qrTa.value = '';
+            const previewBox = document.getElementById('smsImagePreviewBox');
+            if (previewBox) previewBox.style.display = 'none';
+            const previewImg = document.getElementById('smsImagePreview');
+            if (previewImg) previewImg.removeAttribute('src');
+            const scanWrap = document.getElementById('smsScanTextWrap');
+            if (scanWrap) scanWrap.style.display = 'none';
+            const scanBtn = document.getElementById('analyzeScannedSmsBtn');
+            if (scanBtn) scanBtn.style.display = 'none';
+            const qrWrap = document.getElementById('qrDecodedWrap');
+            if (qrWrap) qrWrap.style.display = 'none';
+            const qrBtn = document.getElementById('analyzeQrBtn');
+            if (qrBtn) qrBtn.style.display = 'none';
+        }
+
         document.getElementById('optPasteSmsReceipt').addEventListener('click', () => {
             document.getElementById('addOptionsModal').classList.remove('open');
+            clearReceiptInputs();
             document.getElementById('smsPasteModal').classList.add('open');
             setTimeout(() => {
                 const ta = document.getElementById('smsPasteTextarea');
-                if (ta) ta.focus();
+                if (ta) { ta.value = ''; ta.focus(); }
             }, 80);
         });
 
@@ -5476,6 +5498,7 @@
             if (findExistingDuplicateRecord(candidate, rawReceiptText)) {
                 e.target.reset();
                 activeReceiptFingerprint = '';
+                clearReceiptInputs();
                 if (recTypeSelectEl) populateRecordCategories(recTypeSelectEl.value);
                 hideSmsReviewBanner();
                 document.getElementById('recordModal').classList.remove('open');
@@ -5500,6 +5523,7 @@
                 receiptRaw: rawReceiptText ? rawReceiptText.slice(0, 500) : undefined
             });
             activeReceiptFingerprint = '';
+            clearReceiptInputs();
             saveUserState();
             renderAll();
             e.target.reset();
@@ -5785,6 +5809,7 @@
             if (typeof stopQrScanner === 'function') stopQrScanner();
             const qrModalEl = document.getElementById('qrScanModal');
             if (qrModalEl) qrModalEl.classList.remove('open');
+            clearReceiptInputs();
             document.getElementById('smsScanModal').classList.remove('open');
             document.getElementById('smsPasteModal').classList.remove('open');
             document.getElementById('recordModal').classList.add('open');
@@ -5800,6 +5825,7 @@
         // ---- Paste SMS Modal Wiring ----
 
         document.getElementById('closeSmsPasteModal').addEventListener('click', () => {
+            clearReceiptInputs();
             document.getElementById('smsPasteModal').classList.remove('open');
         });
 
@@ -7456,7 +7482,7 @@
 
         // ---- Check for updates: silently refreshes caches & service worker, then shows Updated ----
         // Keep APP_BUILD equal to the version number in CACHE_NAME inside sw.js
-        const APP_BUILD = 'v101';
+        const APP_BUILD = 'v102';
         function buildNum(v) { return parseInt(String(v || '').replace(/\D/g, ''), 10) || 0; }
         (function () { const el = document.getElementById('appVersionLabel'); if (el) el.textContent = APP_BUILD; })();
 
