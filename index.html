@@ -5295,7 +5295,7 @@
             const txt = String(raw || '');
             if (!txt) return '';
 
-            // 1. Check receipt/verification URLs first (e.g. apps.cbe.com.et:100/?id=FT26335XXXX or ?trx=...)
+            // 1. Check receipt/verification URLs first (e.g. transactioninfo.ethiotelecom.et/receipt/DKJ7E17MSF or apps.cbe.com.et:100/?id=FT26335...)
             const urlMatch = txt.match(/https?:\/\/[^\s"'<>]+/i);
             if (urlMatch) {
                 try {
@@ -5303,7 +5303,6 @@
                     for (const key of ['id', 'trx', 'txnid', 'transactionid', 'ref', 'reference', 'receipt', 'ft']) {
                         const val = u.searchParams.get(key);
                         if (val && val.trim().length >= 5) {
-                            // CBE URLs often append account suffix after FT code, e.g., FT26335ABCD12345 -> extract FT code if present
                             const ftInParam = val.match(/(ft[0-9a-z]{8,14})/i);
                             if (ftInParam) return normalizeRefToken(ftInParam[1]);
                             return normalizeRefToken(val);
@@ -5323,7 +5322,7 @@
                 return normalizeRefToken(cbeFtMatch[1]);
             }
 
-            // 3. Generic bank/wallet reference patterns
+            // 3. Generic bank/wallet reference patterns (e.g. "Your transaction number is DKJ7E17MSF")
             const patterns = [
                 /\b(?:ft|txn|txnid|trx|ref(?:erence)?(?:\s*no\.?|\s*number|\s*#)?|receipt(?:\s*no\.?|\s*#)?|invoice(?:\s*no\.?|\s*#)?|transaction\s*(?:id|no\.?|number)?)\s*(?:is|:|#|-)?\s*([a-z0-9]{5,30})\b/gi,
                 /^([a-z0-9]{8,16})\s+confirmed\b/im
@@ -5379,7 +5378,7 @@
 
             const normRaw = normalizeSmsBodyForDedup(rawReceiptText);
             if (normRaw && normRaw.length >= 12) {
-                return `rawamt:${normRaw.slice(0, 220)}|${amt}`;
+                return `rawamt:${normRaw}|${amt}`;
             }
 
             const noteClean = String(recLike.note || '')
@@ -5412,16 +5411,21 @@
                 const exAcc = String(existing.account || '').trim().toLowerCase();
                 const exDate = String(existing.isoDate || '').trim();
 
-                // 1. Reference Code + Amount match (handles prefix/exact FT code matches like FT26335XXXX)
-                if (candRef && exRef && hasCandAmt && amountsMatch(candAmt, exAmt)) {
-                    if (candRef === exRef || candRef.startsWith(exRef) || exRef.startsWith(candRef)) {
+                // 1. If BOTH records have transaction/receipt reference numbers:
+                //    - Different reference numbers => ALWAYS distinct transactions (never mark as duplicate!)
+                //    - Same reference number (or prefix match for CBE FT codes) + same amount => duplicate
+                if (candRef && exRef) {
+                    const isSameRef = (candRef === exRef) ||
+                        (candRef.startsWith('ft') && exRef.startsWith('ft') && (candRef.startsWith(exRef) || exRef.startsWith(candRef)));
+                    if (isSameRef && hasCandAmt && amountsMatch(candAmt, exAmt)) {
                         return existing;
                     }
+                    continue;
                 }
 
-                // 2. Normalized SMS body match (ignoring sender prefix & tracking URL differences) + Amount
+                // 2. Full normalized SMS body match (only when no differing reference numbers exist) + exact amount
                 if (normCandRaw && normCandRaw.length >= 16 && normExRaw && normExRaw.length >= 16 && hasCandAmt && amountsMatch(candAmt, exAmt)) {
-                    if (normCandRaw === normExRaw || normCandRaw.includes(normExRaw.slice(0, 70)) || normExRaw.includes(normCandRaw.slice(0, 70))) {
+                    if (normCandRaw === normExRaw) {
                         return existing;
                     }
                 }
@@ -5432,8 +5436,8 @@
                     return existing;
                 }
 
-                // 4. Same Bank/Wallet + Same Type + Same Amount + Same Date + Short time window (catches dual CBE SMS alerts where one has FT code and one is a balance alert)
-                if (
+                // 4. Dual-SMS fallback (only when at least ONE side lacks a reference number, e.g. CBE FT alert + CBE balance alert):
+                if ((!candRef || !exRef) &&
                     candAcc && exAcc && candAcc === exAcc &&
                     candType === exType &&
                     hasCandAmt && amountsMatch(candAmt, exAmt) &&
@@ -7452,7 +7456,7 @@
 
         // ---- Check for updates: silently refreshes caches & service worker, then shows Updated ----
         // Keep APP_BUILD equal to the version number in CACHE_NAME inside sw.js
-        const APP_BUILD = 'v100';
+        const APP_BUILD = 'v101';
         function buildNum(v) { return parseInt(String(v || '').replace(/\D/g, ''), 10) || 0; }
         (function () { const el = document.getElementById('appVersionLabel'); if (el) el.textContent = APP_BUILD; })();
 

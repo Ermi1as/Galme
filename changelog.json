@@ -1,4 +1,7 @@
 {
+  "v101": [
+    "Fixed false duplicate warnings on distinct Telebirr and bank receipts to the same merchant (e.g., different transaction numbers like DKJ7E17MSF vs DKJ1E1XCKL)."
+  ],
   "v100": [
     "Updated Supabase project URL and publishable key."
   ],
