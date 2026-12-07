@@ -1878,6 +1878,17 @@
         .ev-fx .s { text-align: center; font-weight: 800; white-space: nowrap; }
         .ev-fx .s small { display: block; font-weight: 500; color: var(--text-muted); font-size: 0.7rem; }
         .ev-fx .a { text-align: right; }
+        .ev-hol-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+        .ev-hol { position: relative; display: flex; flex-direction: column; text-align: left; color: #fff; border: 0; border-radius: 18px; padding: 12px; min-height: 190px; cursor: pointer; box-shadow: var(--shadow); text-shadow: 0 1px 3px rgba(0,0,0,0.45); }
+        .ev-hol.past { opacity: 0.6; }
+        .ev-hol .hm { font-size: 0.8rem; font-weight: 700; }
+        .ev-hol .hm em { font-style: normal; font-size: 0.65rem; background: rgba(255,255,255,0.25); border-radius: 999px; padding: 1px 6px; margin-left: 4px; }
+        .ev-hol .hd { font-size: 2.4rem; font-weight: 800; line-height: 1.05; }
+        .ev-hol .hw { font-size: 0.78rem; font-weight: 600; }
+        .ev-hol .hn { margin-top: auto; font-size: 0.95rem; font-weight: 800; line-height: 1.2; }
+        .ev-hol .hg { font-size: 0.75rem; font-weight: 600; margin-top: 4px; }
+        .ev-day.hol .big { color: var(--expense); }
+        .ev-day.hol.today .big { color: #fff; }
         .ev-msg { text-align: center; color: var(--text-muted); font-size: 0.88rem; padding: 18px 8px; }
         .ev-btn { background: var(--header-bg); color: #fff; border: 0; border-radius: 10px; padding: 9px 14px; font-weight: 700; cursor: pointer; font-size: 0.85rem; }
     </style>
@@ -6875,16 +6886,16 @@
         function evIslamic(gy) {
             const out = [];
             try {
-                const f = new Intl.DateTimeFormat('en-u-ca-islamic-civil-nu-latn', { day: 'numeric', month: 'numeric' });
+                const f = new Intl.DateTimeFormat('en-u-ca-islamic-umalqura-nu-latn', { day: 'numeric', month: 'numeric' });
                 for (let i = 0; i < 366; i++) {
                     const d = new Date(gy, 0, 1 + i, 12);
                     if (d.getFullYear() !== gy) break;
                     const p = {};
                     f.formatToParts(d).forEach(x => { p[x.type] = +x.value; });
                     const iso = isoFromDate(d);
-                    if (p.month === 10 && p.day === 1) out.push({ iso, en: 'Eid al-Fitr', am: 'ኢድ አልፈጥር', approx: true });
-                    else if (p.month === 12 && p.day === 10) out.push({ iso, en: 'Eid al-Adha (Arefa)', am: 'ኢድ አል አድሃ', approx: true });
-                    else if (p.month === 3 && p.day === 12) out.push({ iso, en: 'Mawlid (Birth of the Prophet)', am: 'መውሊድ', approx: true });
+                    if (p.month === 10 && p.day === 1) out.push({ iso, en: 'Eid al-Fitr', am: 'ኢድ አልፈጥር', k: 'm', approx: true });
+                    else if (p.month === 12 && p.day === 10) out.push({ iso, en: 'Eid al-Adha', am: 'ኢድ አል አድሃ', k: 'm', approx: true });
+                    else if (p.month === 3 && p.day === 12) out.push({ iso, en: 'Birth of the Prophet (Mawlid)', am: 'መውሊድ', k: 'm', approx: true });
                 }
             } catch (_) {}
             return out;
@@ -6895,16 +6906,18 @@
             const fx = (m, d) => `${gy}-${pad(m)}-${pad(d)}`;
             const easter = evOrthodoxEaster(gy);
             const L = [
-                { iso: fx(1, 7), en: 'Ethiopian Christmas (Genna)', am: 'ገና' },
-                { iso: fx(1, 19), en: 'Epiphany (Timkat)', am: 'ጥምቀት' },
-                { iso: fx(3, 2), en: 'Adwa Victory Day', am: 'የአድዋ ድል በዓል' },
-                { iso: isoAdd(easter, -2), en: 'Good Friday (Siklet)', am: 'ስቅለት' },
-                { iso: easter, en: 'Easter (Fasika)', am: 'ፋሲካ' },
-                { iso: fx(5, 1), en: 'International Labour Day', am: 'የሠራተኞች ቀን' },
-                { iso: fx(5, 5), en: "Patriots' Victory Day", am: 'የአርበኞች ቀን' },
-                { iso: fx(5, 28), en: 'Downfall of the Derg', am: 'ደርግ የወደቀበት ቀን' },
-                { iso: ethToIso(gy - 7, 1, 1), en: 'Ethiopian New Year (Enkutatash)', am: 'እንቁጣጣሽ' },
-                { iso: ethToIso(gy - 7, 1, 17), en: 'Finding of the True Cross (Meskel)', am: 'መስቀል' }
+                { iso: fx(1, 7), en: 'Ethiopian Christmas (Genna)', am: 'ገና', k: 'c' },
+                { iso: fx(1, 19), en: 'Ethiopian Epiphany (Timkat)', am: 'ጥምቀት', k: 'c' },
+                { iso: fx(2, 19), en: "Martyrs' Day", am: 'የሰማዕታት ቀን', k: 'n' },
+                { iso: fx(3, 2), en: 'Victory of Adwa', am: 'የአድዋ ድል በዓል', k: 'n' },
+                { iso: isoAdd(easter, -2), en: 'Good Friday (Siklet)', am: 'ስቅለት', k: 'c' },
+                { iso: easter, en: 'Ethiopian Easter (Fasika)', am: 'ፋሲካ', k: 'c' },
+                { iso: fx(5, 1), en: 'International Labour Day', am: 'የሠራተኞች ቀን', k: 'l' },
+                { iso: fx(5, 5), en: "Patriots' Victory Day", am: 'የአርበኞች ቀን', k: 'n' },
+                { iso: fx(5, 28), en: 'Downfall of the Derg', am: 'ደርግ የወደቀበት ቀን', k: 'n' },
+                { iso: ethToIso(gy - 7, 1, 1), en: 'Ethiopian New Year (Enkutatash)', am: 'እንቁጣጣሽ', k: 'y' },
+                { iso: ethToIso(gy - 7, 1, 17), en: 'Finding of the True Cross (Meskel)', am: 'መስቀል', k: 'c' },
+                { iso: fx(12, 8), en: "Nations, Nationalities, and Peoples' Day", am: 'የብሔሮች ብሔረሰቦችና ሕዝቦች ቀን', k: 'n' }
             ].concat(evIslamic(gy));
             L.sort((a, b) => a.iso < b.iso ? -1 : 1);
             evHolCache[gy] = L;
@@ -6963,7 +6976,7 @@
                 const hasEv = events.some(ev => evOccursOn(ev, iso));
                 const hasHol = evHolidaysOn(iso).length > 0;
                 const dots = (hasEv || hasHol) ? `<span class="ev-dots">${hasEv ? '<i></i>' : ''}${hasHol ? '<i class="h"></i>' : ''}</span>` : '';
-                cells += `<button type="button" class="ev-day${inMonth ? '' : ' out'}${iso === today ? ' today' : ''}${iso === s.sel ? ' sel' : ''}" data-iso="${iso}"><span class="sm">${eth ? g : e.day}</span><span class="big">${eth ? e.day : g}</span>${dots}</button>`;
+                cells += `<button type="button" class="ev-day${hasHol ? ' hol' : ''}${inMonth ? '' : ' out'}${iso === today ? ' today' : ''}${iso === s.sel ? ' sel' : ''}" data-iso="${iso}"><span class="sm">${eth ? g : e.day}</span><span class="big">${eth ? e.day : g}</span>${dots}</button>`;
             }
             // selected-day details
             const se = isoToEthiopian(s.sel);
@@ -7050,17 +7063,43 @@
             g2e(); e2g();
         }
 
-        // ---- Holidays list ----
+        // ---- Holidays (cards, by Ethiopian year) ----
+        function evHolidaysForEthYear(ey) {
+            const from = ethToIso(ey, 1, 1), to = ethToIso(ey, 13, ethMonthLen(ey, 13));
+            return evHolidaysForYear(ey + 7).concat(evHolidaysForYear(ey + 8)).filter(h => h.iso >= from && h.iso <= to).sort((a, b) => a.iso < b.iso ? -1 : 1);
+        }
         function evRenderHolidays() {
-            const el = document.getElementById('evp-holidays');
-            const today = todayIso(), gy = +today.slice(0, 4);
-            const all = evHolidaysForYear(gy).concat(evHolidaysForYear(gy + 1)).filter(h => h.iso >= today).slice(0, 14);
-            el.innerHTML = `<div class="ev-card">` + all.map(h => {
-                const n = evDaysBetween(today, h.iso);
-                const when = n === 0 ? 'Today' : n === 1 ? 'Tomorrow' : `In ${n} days`;
-                const dateTxt = settings.ethCal ? evFmtEth(h.iso) : evFmtLong(h.iso).replace(/^\w+, /, '');
-                return `<div class="ev-line"><span class="d h"></span><div>${escapeHtml(h.en)}<small>${escapeHtml(h.am)} &middot; ${escapeHtml(dateTxt)}${h.approx ? ' &middot; approx.' : ''}</small></div><span class="r">${when}</span></div>`;
-            }).join('') + `</div><div class="ev-hint">Islamic holiday dates are calculated and may differ by a day from the official announcement.</div>`;
+            const s = evState(), el = document.getElementById('evp-holidays');
+            if (!s.holYear) s.holYear = isoToEthiopian(todayIso()).year;
+            const today = todayIso();
+            const list = evHolidaysForEthYear(s.holYear);
+            const grad = { y: '#d97706,#7c2d12', c: '#6d28d9,#1e1b4b', m: '#0f766e,#042f2e', n: '#b91c1c,#431407', l: '#15803d,#052e16' };
+            el.innerHTML = `
+                <div class="ev-cal-head">
+                    <button type="button" id="evHolPrev" aria-label="Previous year">&lsaquo;</button>
+                    <span class="ev-cal-title" style="cursor:default;">${s.holYear} E.C. &middot; ${s.holYear + 7}/${s.holYear + 8}</span>
+                    <button type="button" id="evHolNext" aria-label="Next year">&rsaquo;</button>
+                </div>
+                <div class="ev-hol-grid">` + list.map(h => {
+                const e = isoToEthiopian(h.iso), n = evDaysBetween(today, h.iso);
+                const chip = n === 0 ? 'Today' : n === 1 ? 'Tomorrow' : n > 1 && n <= 60 ? `In ${n} days` : '';
+                const gtxt = new Date(h.iso + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+                return `<button type="button" class="ev-hol${n < 0 ? ' past' : ''}" data-iso="${h.iso}" style="background:linear-gradient(160deg,${grad[h.k || 'n']});">
+                    <span class="hm">${ETH_MONTHS[e.month - 1]}${chip ? ` <em>${chip}</em>` : ''}</span>
+                    <span class="hd">${e.day}</span>
+                    <span class="hw">${EV_DAYS[isoWeekday(h.iso)]}</span>
+                    <span class="hn">${escapeHtml(h.en)}</span>
+                    <span class="hg">${gtxt}${h.approx ? ' &middot; approx.' : ''}</span>
+                </button>`;
+            }).join('') + `</div><div class="ev-hint">Tap a holiday to see it on the calendar. Islamic holiday dates follow the moon and may differ by a day from the official announcement.</div>`;
+            const go = n => { s.holYear += n; evRenderHolidays(); };
+            document.getElementById('evHolPrev').addEventListener('click', () => go(-1));
+            document.getElementById('evHolNext').addEventListener('click', () => go(1));
+            el.querySelectorAll('.ev-hol').forEach(b => b.addEventListener('click', () => {
+                const iso = b.dataset.iso, e = isoToEthiopian(iso);
+                s.sel = iso; s.ey = e.year; s.em = e.month; s.gy = +iso.slice(0, 4); s.gm = +iso.slice(5, 7);
+                evShowPane('calendar');
+            }));
         }
 
         // ---- Network helper with offline cache ----
@@ -8084,7 +8123,7 @@
 
         // ---- Check for updates: silently refreshes caches & service worker, then shows Updated ----
         // Keep APP_BUILD equal to the version number in CACHE_NAME inside sw.js
-        const APP_BUILD = 'v105';
+        const APP_BUILD = 'v106';
         function buildNum(v) { return parseInt(String(v || '').replace(/\D/g, ''), 10) || 0; }
         (function () { const el = document.getElementById('appVersionLabel'); if (el) el.textContent = APP_BUILD; })();
 

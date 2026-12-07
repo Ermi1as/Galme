@@ -1,4 +1,9 @@
 {
+  "v106": [
+    "Holidays tab now shows the full Ethiopian year as holiday cards (with year switcher); tap one to see it on the calendar.",
+    "Added Nations, Nationalities and Peoples' Day and Martyrs' Day; Islamic holiday dates now match official Ethiopian dates.",
+    "Holiday days are highlighted in red on the calendar."
+  ],
   "v105": [
     "Events screens now use the static white glass look.",
     "News is refreshed each time you open it and has Latest, Economy, USA Economy (incl. Federal Reserve) and Crypto sections."
