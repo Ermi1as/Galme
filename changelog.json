@@ -1,4 +1,11 @@
 {
+  "v105": [
+    "Events screens now use the static white glass look.",
+    "News is refreshed each time you open it and has Latest, Economy, USA Economy (incl. Federal Reserve) and Crypto sections."
+  ],
+  "v104": [
+    "Events tabs now wrap so News and Football are always visible; holiday and event dots on the calendar are larger."
+  ],
   "v103": [
     "Events now has Calendar (Ethiopian/Gregorian), Converter, Agenda, Holidays, Weather, News and Football tabs.",
     "Add Event now supports all-day, start/end time, reminder, repeat, place and description."

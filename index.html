@@ -1804,31 +1804,31 @@
         .app-header > * { position: relative; z-index: 1; }
 
         /* ===== Events hub (Calendar, Converter, Agenda, Holidays, Weather, News, Football) ===== */
-        .ev-tabs { display: flex; gap: 6px; overflow-x: auto; padding: 2px 0 12px; scrollbar-width: none; }
+        .ev-tabs { display: flex; flex-wrap: wrap; gap: 6px; padding: 2px 0 12px; }
         .ev-tabs::-webkit-scrollbar { display: none; }
-        .ev-tab { flex: 0 0 auto; border: 1px solid var(--border); background: var(--card-bg); color: var(--text-muted); padding: 8px 14px; border-radius: 999px; font-size: 0.85rem; font-weight: 600; cursor: pointer; }
+        .ev-tab { flex: 0 0 auto; border: 1px solid var(--liquid-border); background: var(--liquid-surface); backdrop-filter: var(--liquid-blur); -webkit-backdrop-filter: var(--liquid-blur); color: var(--text-muted); padding: 8px 14px; border-radius: 999px; font-size: 0.85rem; font-weight: 600; cursor: pointer; }
         .ev-tab.active { background: var(--header-bg); color: #fff; border-color: var(--header-bg); }
         .ev-pane { display: none; }
         .ev-pane.active { display: block; }
-        .ev-card { background: var(--card-bg); border: 1px solid var(--border); border-radius: 16px; box-shadow: var(--shadow); padding: 14px 16px; margin-bottom: 12px; }
+        .ev-card { background: var(--liquid-surface); backdrop-filter: var(--liquid-blur); -webkit-backdrop-filter: var(--liquid-blur); border: 1px solid var(--liquid-border); border-radius: 16px; box-shadow: var(--liquid-highlight); padding: 14px 16px; margin-bottom: 12px; }
         .ev-card h4 { font-size: 0.8rem; color: var(--text-muted); font-weight: 700; margin-bottom: 8px; }
         .ev-cal-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
         .ev-cal-head button { background: none; border: none; color: var(--header-bg); font-size: 1.6rem; font-weight: 700; padding: 2px 12px; cursor: pointer; }
         body.night-mode .ev-cal-head button { color: #60a5fa; }
         .ev-cal-title { font-weight: 800; font-size: 1.1rem; color: var(--text); background: none; border: none; cursor: pointer; }
-        .ev-grid { display: grid; grid-template-columns: repeat(7, 1fr); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; background: var(--card-bg); }
+        .ev-grid { display: grid; grid-template-columns: repeat(7, 1fr); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; background: var(--liquid-surface); backdrop-filter: var(--liquid-blur); -webkit-backdrop-filter: var(--liquid-blur); }
         .ev-dow { text-align: center; font-size: 0.75rem; font-weight: 700; color: var(--text-muted); padding: 6px 0; border-bottom: 1px solid var(--border); }
         .ev-dow.sun { color: var(--expense); }
-        .ev-day { position: relative; min-height: 54px; border: 0; border-right: 1px solid var(--border); border-bottom: 1px solid var(--border); background: transparent; color: var(--text); cursor: pointer; padding: 3px 2px 6px; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+        .ev-day { position: relative; min-height: 58px; border: 0; border-right: 1px solid var(--border); border-bottom: 1px solid var(--border); background: transparent; color: var(--text); cursor: pointer; padding: 3px 2px 6px; display: flex; flex-direction: column; align-items: center; justify-content: center; }
         .ev-day:nth-child(7n+7) { border-right: 0; }
         .ev-day .sm { position: absolute; top: 2px; left: 4px; font-size: 0.6rem; color: var(--text-muted); }
         .ev-day .big { font-size: 1rem; font-weight: 700; }
         .ev-day.out .big { color: var(--text-muted); font-weight: 500; opacity: 0.6; }
         .ev-day.today .big { color: #fff; background: var(--header-bg); border-radius: 50%; width: 28px; height: 28px; display: flex; align-items: center; justify-content: center; }
         .ev-day.sel { outline: 2px solid var(--header-bg); outline-offset: -2px; border-radius: 6px; }
-        .ev-dots { position: absolute; bottom: 3px; display: flex; gap: 3px; }
-        .ev-dots i { width: 5px; height: 5px; border-radius: 50%; background: #3b82f6; }
-        .ev-dots i.h { background: var(--expense); }
+        .ev-dots { position: absolute; bottom: 4px; left: 0; right: 0; display: flex; justify-content: center; gap: 3px; pointer-events: none; }
+        .ev-dots i { display: block; width: 7px; height: 7px; border-radius: 50%; background: #3b82f6; }
+        .ev-dots i.h { background: #ef4444; }
         .ev-sel-card { display: flex; align-items: center; gap: 14px; }
         .ev-sel-num { font-size: 2.4rem; font-weight: 800; color: var(--expense); line-height: 1; }
         .ev-sel-t { font-weight: 800; font-size: 1.1rem; color: var(--text); }
@@ -6928,7 +6928,7 @@
             else if (name === 'holidays') evRenderHolidays();
             else if (name === 'converter') { if (!s.built.converter) { s.built.converter = true; evBuildConverter(); } }
             else if (name === 'weather') evLoadWeather();
-            else if (name === 'news') { if (!s.built.news) { s.built.news = true; evLoadNews(0); } }
+            else if (name === 'news') { if (!s.newsT || Date.now() - s.newsT > 300000) evLoadNews(s.newsCat || 0); }
             else if (name === 'football') evRenderFootball();
         }
         // Called after events change so the visible pane stays in sync
@@ -7128,8 +7128,13 @@
             document.getElementById('evWxCity').addEventListener('change', e => { localStorage.setItem('galmee_wx_city', e.target.value); evLoadWeather(); });
         }
 
-        // ---- News (RSS via rss2json) ----
-        const EV_NEWS = [['BBC Amharic', 'https://feeds.bbci.co.uk/amharic/rss.xml'], ['BBC Africa', 'https://feeds.bbci.co.uk/news/world/africa/rss.xml'], ['Addis Standard', 'https://addisstandard.com/feed/']];
+        // ---- News (RSS via rss2json): latest, economy, USA economy, crypto ----
+        const EV_NEWS = [
+            ['Latest', [['BBC Amharic', 'https://feeds.bbci.co.uk/amharic/rss.xml'], ['BBC Africa', 'https://feeds.bbci.co.uk/news/world/africa/rss.xml'], ['Addis Standard', 'https://addisstandard.com/feed/']]],
+            ['Economy', [['BBC Business', 'https://feeds.bbci.co.uk/news/business/rss.xml'], ['CNBC Economy', 'https://search.cnbc.com/rs/search/combinedcms/view.xml?partnerId=wrss01&id=20910258']]],
+            ['USA Economy', [['CNBC Economy', 'https://search.cnbc.com/rs/search/combinedcms/view.xml?partnerId=wrss01&id=20910258'], ['MarketWatch', 'https://feeds.content.dowjones.io/public/rss/mw_topstories'], ['Federal Reserve', 'https://www.federalreserve.gov/feeds/press_all.xml']]],
+            ['Crypto', [['CoinDesk', 'https://www.coindesk.com/arc/outboundfeeds/rss/'], ['Cointelegraph', 'https://cointelegraph.com/rss'], ['Decrypt', 'https://decrypt.co/feed']]]
+        ];
         function evAgo(ms) {
             const m = Math.max(1, Math.round((Date.now() - ms) / 60000));
             if (m < 60) return m + ' min ago';
@@ -7137,25 +7142,43 @@
             return Math.round(m / 1440) + ' d ago';
         }
         async function evLoadNews(si) {
-            const el = document.getElementById('evp-news');
-            const chips = `<div class="ev-tabs">${EV_NEWS.map((n, i) => `<button type="button" class="ev-tab${i === si ? ' active' : ''}" data-ns="${i}">${n[0]}</button>`).join('')}</div>`;
-            el.innerHTML = chips + `<div class="ev-msg">Loading news…</div>`;
-            const bind = () => el.querySelectorAll('[data-ns]').forEach(b => b.addEventListener('click', () => evLoadNews(+b.dataset.ns)));
+            const s = evState(), el = document.getElementById('evp-news');
+            s.newsCat = si; s.newsT = Date.now();
+            const cat = EV_NEWS[si];
+            const chips = `<div class="ev-tabs">${EV_NEWS.map((n, i) => `<button type="button" class="ev-tab${i === si ? ' active' : ''}" data-ns="${i}">${n[0]}</button>`).join('')}<button type="button" class="ev-tab" id="evNewsRefresh">&#8635; Refresh</button></div>`;
+            el.innerHTML = chips + `<div class="ev-msg">Loading ${escapeHtml(cat[0])} news…</div>`;
+            const bind = () => {
+                el.querySelectorAll('[data-ns]').forEach(b => b.addEventListener('click', () => evLoadNews(+b.dataset.ns)));
+                document.getElementById('evNewsRefresh').addEventListener('click', () => evLoadNews(si));
+            };
             bind();
-            try {
-                const r = await evFetchJson('https://api.rss2json.com/v1/api.json?rss_url=' + encodeURIComponent(EV_NEWS[si][1]), 'galmee_news_' + si);
-                const items = (r.data.items || []).slice(0, 20);
-                if (!items.length) throw new Error('empty');
-                el.innerHTML = chips + `<div class="ev-card">${r.stale ? '<div class="ev-hint" style="margin:0 0 6px;">Offline, showing last saved headlines.</div>' : ''}` + items.map(it => {
-                    const img = it.thumbnail || (it.enclosure && it.enclosure.link) || '';
-                    const ts = Date.parse((it.pubDate || '').replace(' ', 'T') + 'Z');
-                    const safeLink = /^https?:\/\//i.test(it.link || '') ? it.link : '#';
-                    return `<a class="ev-news" href="${escapeHtml(safeLink)}" target="_blank" rel="noopener noreferrer">${/^https?:\/\//i.test(img) ? `<img src="${escapeHtml(img)}" alt="" loading="lazy">` : ''}<div><b>${escapeHtml(it.title || '')}</b><small>${escapeHtml(EV_NEWS[si][0])}${Number.isFinite(ts) ? ' &middot; ' + evAgo(ts) : ''}</small></div></a>`;
-                }).join('') + `</div>`;
-            } catch (_) {
+            const results = await Promise.allSettled(cat[1].map(f => evFetchJson('https://api.rss2json.com/v1/api.json?rss_url=' + encodeURIComponent(f[1]), 'galmee_news_' + f[1])));
+            let items = [], stale = false;
+            results.forEach((r, i) => {
+                if (r.status !== 'fulfilled') return;
+                if (r.value.stale) stale = true;
+                ((r.value.data && r.value.data.items) || []).forEach(it => {
+                    const ts = Date.parse(String(it.pubDate || '').replace(' ', 'T') + 'Z');
+                    items.push({ it, src: cat[1][i][0], ts: Number.isFinite(ts) ? ts : 0 });
+                });
+            });
+            if (evState().pane !== 'news' || evState().newsCat !== si) return;
+            const seen = {};
+            items = items.filter(x => { const k = (x.it.link || x.it.title || ''); if (seen[k]) return false; seen[k] = 1; return true; });
+            items.sort((a, b) => b.ts - a.ts);
+            items = items.slice(0, 30);
+            if (!items.length) {
                 el.innerHTML = chips + `<div class="ev-msg">News unavailable right now.<br><br><button type="button" class="ev-btn" id="evNewsRetry">Retry</button></div>`;
+                bind();
                 document.getElementById('evNewsRetry').addEventListener('click', () => evLoadNews(si));
+                return;
             }
+            el.innerHTML = chips + `<div class="ev-card">${stale ? '<div class="ev-hint" style="margin:0 0 6px;">Some sources are offline, showing last saved headlines.</div>' : ''}` + items.map(x => {
+                const it = x.it;
+                const img = it.thumbnail || (it.enclosure && it.enclosure.link) || '';
+                const safeLink = /^https?:\/\//i.test(it.link || '') ? it.link : '#';
+                return `<a class="ev-news" href="${escapeHtml(safeLink)}" target="_blank" rel="noopener noreferrer">${/^https?:\/\//i.test(img) ? `<img src="${escapeHtml(img)}" alt="" loading="lazy">` : ''}<div><b>${escapeHtml(it.title || '')}</b><small>${escapeHtml(x.src)}${x.ts ? ' &middot; ' + evAgo(x.ts) : ''}</small></div></a>`;
+            }).join('') + `</div>`;
             bind();
         }
 
@@ -8061,7 +8084,7 @@
 
         // ---- Check for updates: silently refreshes caches & service worker, then shows Updated ----
         // Keep APP_BUILD equal to the version number in CACHE_NAME inside sw.js
-        const APP_BUILD = 'v103';
+        const APP_BUILD = 'v105';
         function buildNum(v) { return parseInt(String(v || '').replace(/\D/g, ''), 10) || 0; }
         (function () { const el = document.getElementById('appVersionLabel'); if (el) el.textContent = APP_BUILD; })();
 
