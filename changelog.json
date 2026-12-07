@@ -1,4 +1,7 @@
 {
+  "v108": [
+    "Dropdown lists in Events (months, reminder, repeat, weather city) now use the static white glass style."
+  ],
   "v107": [
     "New static white glass date picker (Ethiopian or Gregorian) replaces the dark phone calendar popup."
   ],

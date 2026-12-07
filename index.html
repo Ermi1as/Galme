@@ -1910,6 +1910,12 @@
         .evpk-foot { display: flex; align-items: center; gap: 4px; padding: 6px 10px 12px; flex-wrap: wrap; }
         .evpk-foot button { background: none; border: 0; color: #183e8a; font-weight: 800; font-size: 0.82rem; padding: 8px 8px; cursor: pointer; }
         .evpk-foot button.set { background: #183e8a; color: #fff; border-radius: 999px; padding: 8px 18px; }
+        .evpk-list { max-height: 70vh; overflow-y: auto; }
+        .evpk-opt { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 12px; background: transparent; border: 0; border-bottom: 1px solid #e5e7eb; padding: 15px 18px; color: #111827; font-size: 1.05rem; font-weight: 700; text-align: left; cursor: pointer; }
+        .evpk-opt:last-child { border-bottom: 0; }
+        .evpk-opt i { width: 22px; height: 22px; border-radius: 50%; border: 2px solid #9ca3af; flex-shrink: 0; }
+        .evpk-opt.sel i { border-color: #183e8a; background: radial-gradient(circle, #183e8a 45%, transparent 50%); }
+        .evpk-opt:disabled { opacity: 0.4; }
     </style>
     <style>
         /* ===== Balance card: liquid glass ===== */
@@ -7360,6 +7366,32 @@
             if (t && t.matches && t.matches('input[type="date"]') && !t.disabled && !t.readOnly) { e.preventDefault(); t.blur(); evPickDate(t); }
         }, true);
 
+        // ---- White glass option picker (replaces the dark native dropdown list) ----
+        function evPickSelect(selEl) {
+            let ov = document.getElementById('evPickOv');
+            if (!ov) { ov = document.createElement('div'); ov.id = 'evPickOv'; ov.className = 'evpk-ov'; document.body.appendChild(ov); }
+            const close = () => { ov.classList.remove('open'); ov.innerHTML = ''; };
+            const lab = selEl.closest('.form-field') && selEl.closest('.form-field').querySelector('label');
+            ov.innerHTML = `<div class="evpk-sheet"><div class="evpk-list">${Array.from(selEl.options).map((o, i) => `<button type="button" class="evpk-opt${o.selected ? ' sel' : ''}" data-i="${i}"${o.disabled ? ' disabled' : ''}><span>${escapeHtml(o.text)}</span><i></i></button>`).join('')}</div></div>`;
+            ov.querySelectorAll('.evpk-opt').forEach(b => b.addEventListener('click', () => {
+                selEl.selectedIndex = +b.dataset.i;
+                selEl.dispatchEvent(new Event('input', { bubbles: true }));
+                selEl.dispatchEvent(new Event('change', { bubbles: true }));
+                close();
+            }));
+            ov.onclick = e => { if (e.target === ov) close(); };
+            ov.classList.add('open');
+            const cur = ov.querySelector('.evpk-opt.sel');
+            if (cur) cur.scrollIntoView({ block: 'center' });
+        }
+        (function () {
+            const sel = '#view-events select, #eventModal select';
+            const hit = e => { const t = e.target; return t && t.closest ? t.closest(sel) : null; };
+            ['mousedown', 'touchstart'].forEach(ev => document.addEventListener(ev, e => { if (hit(e) && ev === 'mousedown') e.preventDefault(); }, true));
+            document.addEventListener('click', e => { const s = hit(e); if (s && !s.disabled) { e.preventDefault(); s.blur(); evPickSelect(s); } }, true);
+            document.addEventListener('keydown', e => { const s = hit(e); if (s && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); evPickSelect(s); } }, true);
+        })();
+
         // ---- Add Event form helpers ----
         function evSyncAllDay() {
             const on = document.getElementById('evtAllDaySw').classList.contains('on');
@@ -8199,7 +8231,7 @@
 
         // ---- Check for updates: silently refreshes caches & service worker, then shows Updated ----
         // Keep APP_BUILD equal to the version number in CACHE_NAME inside sw.js
-        const APP_BUILD = 'v107';
+        const APP_BUILD = 'v108';
         function buildNum(v) { return parseInt(String(v || '').replace(/\D/g, ''), 10) || 0; }
         (function () { const el = document.getElementById('appVersionLabel'); if (el) el.textContent = APP_BUILD; })();
 
