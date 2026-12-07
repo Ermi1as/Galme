@@ -1,4 +1,8 @@
 {
+  "v103": [
+    "Events now has Calendar (Ethiopian/Gregorian), Converter, Agenda, Holidays, Weather, News and Football tabs.",
+    "Add Event now supports all-day, start/end time, reminder, repeat, place and description."
+  ],
   "v102": [
     "Automatically clears pasted SMS and scanned receipt text after saving or closing so old text never stays in the box."
   ],
