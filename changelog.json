@@ -1,4 +1,7 @@
 {
+  "v107": [
+    "New static white glass date picker (Ethiopian or Gregorian) replaces the dark phone calendar popup."
+  ],
   "v106": [
     "Holidays tab now shows the full Ethiopian year as holiday cards (with year switcher); tap one to see it on the calendar.",
     "Added Nations, Nationalities and Peoples' Day and Martyrs' Day; Islamic holiday dates now match official Ethiopian dates.",

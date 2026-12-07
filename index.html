@@ -1891,6 +1891,25 @@
         .ev-day.hol.today .big { color: #fff; }
         .ev-msg { text-align: center; color: var(--text-muted); font-size: 0.88rem; padding: 18px 8px; }
         .ev-btn { background: var(--header-bg); color: #fff; border: 0; border-radius: 10px; padding: 9px 14px; font-weight: 700; cursor: pointer; font-size: 0.85rem; }
+        /* White static glass date picker */
+        .evpk-ov { position: fixed; inset: 0; z-index: 400; display: none; align-items: center; justify-content: center; background: rgba(15, 23, 42, 0.45); padding: 16px; }
+        .evpk-ov.open { display: flex; }
+        .evpk-sheet { width: 100%; max-width: 340px; background: rgba(255, 255, 255, 0.94); backdrop-filter: blur(18px) saturate(165%); -webkit-backdrop-filter: blur(18px) saturate(165%); border: 1px solid rgba(255, 255, 255, 0.85); border-radius: 22px; box-shadow: inset 0 1px 0 #fff, 0 18px 40px rgba(15, 23, 42, 0.28); color: #111827; overflow: hidden; }
+        .evpk-head { padding: 14px 18px; background: linear-gradient(180deg, rgba(238, 242, 249, 0.95), rgba(255, 255, 255, 0.6)); border-bottom: 1px solid #e5e7eb; }
+        .evpk-small { font-size: 0.78rem; font-weight: 600; color: #6b7280; }
+        .evpk-big { font-size: 1.7rem; font-weight: 800; color: #111827; line-height: 1.2; }
+        .evpk-nav { display: flex; align-items: center; justify-content: space-between; padding: 8px 10px 0; font-weight: 800; color: #111827; }
+        .evpk-nav button { background: none; border: 0; color: #183e8a; font-size: 1.7rem; font-weight: 700; padding: 0 14px; cursor: pointer; }
+        .evpk-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; padding: 6px 10px 8px; }
+        .evpk-dow { text-align: center; font-size: 0.72rem; font-weight: 700; color: #6b7280; padding: 4px 0; }
+        .evpk-day { height: 38px; border: 0; background: transparent; color: #111827; font-size: 0.95rem; font-weight: 600; border-radius: 50%; cursor: pointer; }
+        .evpk-day.out { color: #9ca3af; font-weight: 500; }
+        .evpk-day.today { box-shadow: inset 0 0 0 2px #183e8a; }
+        .evpk-day.sel { background: #183e8a; color: #fff; box-shadow: none; }
+        .evpk-day:disabled { opacity: 0.3; cursor: not-allowed; }
+        .evpk-foot { display: flex; align-items: center; gap: 4px; padding: 6px 10px 12px; flex-wrap: wrap; }
+        .evpk-foot button { background: none; border: 0; color: #183e8a; font-weight: 800; font-size: 0.82rem; padding: 8px 8px; cursor: pointer; }
+        .evpk-foot button.set { background: #183e8a; color: #fff; border-radius: 999px; padding: 8px 18px; }
     </style>
     <style>
         /* ===== Balance card: liquid glass ===== */
@@ -7284,6 +7303,63 @@
             } catch (_) { fail('Football data unavailable right now. Check your connection and try again.'); }
         }
 
+        // ---- White glass date picker (replaces the dark native calendar popup) ----
+        function evPickDate(input) {
+            let sel = /^\d{4}-\d{2}-\d{2}$/.test(input.value) ? input.value : todayIso();
+            let eth = !!settings.ethCal, v = {};
+            const min = input.min || '', max = input.max || '';
+            const setView = () => { if (eth) { const e = isoToEthiopian(sel); v = { y: e.year, m: e.month }; } else v = { y: +sel.slice(0, 4), m: +sel.slice(5, 7) }; };
+            setView();
+            let ov = document.getElementById('evPickOv');
+            if (!ov) { ov = document.createElement('div'); ov.id = 'evPickOv'; ov.className = 'evpk-ov'; document.body.appendChild(ov); }
+            const close = () => { ov.classList.remove('open'); ov.innerHTML = ''; };
+            const render = () => {
+                const pad = n => String(n).padStart(2, '0');
+                let first, last, title;
+                if (eth) { first = ethToIso(v.y, v.m, 1); last = ethToIso(v.y, v.m, ethMonthLen(v.y, v.m)); title = `${ETH_MONTHS[v.m - 1]} ${v.y}`; }
+                else { first = `${v.y}-${pad(v.m)}-01`; last = isoFromDate(new Date(v.y, v.m, 0, 12)); title = `${EV_GREG_MONTHS[v.m - 1]} ${v.y}`; }
+                const start = isoAdd(first, -isoWeekday(first)), end = isoAdd(last, 6 - isoWeekday(last)), today = todayIso();
+                let cells = EV_DAYS.map(d => `<div class="evpk-dow">${d[0]}</div>`).join('');
+                for (let iso = start; iso <= end; iso = isoAdd(iso, 1)) {
+                    const e = isoToEthiopian(iso);
+                    const inM = eth ? (e.year === v.y && e.month === v.m) : iso.slice(0, 7) === `${v.y}-${pad(v.m)}`;
+                    const dis = (min && iso < min) || (max && iso > max);
+                    cells += `<button type="button" class="evpk-day${inM ? '' : ' out'}${iso === today ? ' today' : ''}${iso === sel ? ' sel' : ''}"${dis ? ' disabled' : ''} data-iso="${iso}">${eth ? e.day : +iso.slice(8)}</button>`;
+                }
+                const se = isoToEthiopian(sel), wd = EV_DAYS[isoWeekday(sel)];
+                const big = eth ? `${ETH_MONTHS[se.month - 1]} ${se.day}` : new Date(sel + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+                const small = eth ? `${se.year} · ${wd}` : sel.slice(0, 4);
+                const other = eth ? new Date(sel + 'T12:00:00').toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' }) : evFmtEth(sel);
+                ov.innerHTML = `<div class="evpk-sheet">
+                    <div class="evpk-head"><div class="evpk-small">${escapeHtml(small)}</div><div class="evpk-big">${escapeHtml(big)}</div><div class="evpk-small">${escapeHtml(other)}</div></div>
+                    <div class="evpk-nav"><button type="button" data-n="-1" aria-label="Previous">&lsaquo;</button><span>${escapeHtml(title)}</span><button type="button" data-n="1" aria-label="Next">&rsaquo;</button></div>
+                    <div class="evpk-grid">${cells}</div>
+                    <div class="evpk-foot"><button type="button" data-a="mode">${eth ? 'Gregorian' : 'Ethiopian'}</button><button type="button" data-a="today">Today</button>${input.required ? '' : '<button type="button" data-a="clear">Clear</button>'}<span style="flex:1"></span><button type="button" data-a="cancel">Cancel</button><button type="button" class="set" data-a="set">Set</button></div>
+                </div>`;
+                ov.querySelectorAll('.evpk-day').forEach(b => b.addEventListener('click', () => { sel = b.dataset.iso; if (b.classList.contains('out')) setView(); render(); }));
+                ov.querySelectorAll('[data-n]').forEach(b => b.addEventListener('click', () => {
+                    const n = +b.dataset.n;
+                    if (eth) { v.m += n; if (v.m > 13) { v.m = 1; v.y++; } if (v.m < 1) { v.m = 13; v.y--; } }
+                    else { v.m += n; if (v.m > 12) { v.m = 1; v.y++; } if (v.m < 1) { v.m = 12; v.y--; } }
+                    render();
+                }));
+                ov.querySelectorAll('[data-a]').forEach(b => b.addEventListener('click', () => {
+                    const a = b.dataset.a;
+                    if (a === 'mode') { eth = !eth; setView(); render(); }
+                    else if (a === 'today') { sel = today; setView(); render(); }
+                    else if (a === 'cancel') close();
+                    else { input.value = a === 'clear' ? '' : sel; input.dispatchEvent(new Event('input', { bubbles: true })); input.dispatchEvent(new Event('change', { bubbles: true })); close(); }
+                }));
+            };
+            ov.onclick = e => { if (e.target === ov) close(); };
+            ov.classList.add('open');
+            render();
+        }
+        document.addEventListener('click', e => {
+            const t = e.target;
+            if (t && t.matches && t.matches('input[type="date"]') && !t.disabled && !t.readOnly) { e.preventDefault(); t.blur(); evPickDate(t); }
+        }, true);
+
         // ---- Add Event form helpers ----
         function evSyncAllDay() {
             const on = document.getElementById('evtAllDaySw').classList.contains('on');
@@ -8123,7 +8199,7 @@
 
         // ---- Check for updates: silently refreshes caches & service worker, then shows Updated ----
         // Keep APP_BUILD equal to the version number in CACHE_NAME inside sw.js
-        const APP_BUILD = 'v106';
+        const APP_BUILD = 'v107';
         function buildNum(v) { return parseInt(String(v || '').replace(/\D/g, ''), 10) || 0; }
         (function () { const el = document.getElementById('appVersionLabel'); if (el) el.textContent = APP_BUILD; })();
 
