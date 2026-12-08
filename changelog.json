@@ -1,4 +1,7 @@
 {
+  "v117": [
+    "Football schedule now shows only live and upcoming matches (soonest first), no finished games."
+  ],
   "v116": [
     "Football: every league now shows the last week and the next 3 weeks of matches (at least two weeks ahead)."
   ],

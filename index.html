@@ -7342,14 +7342,14 @@
             const done = e.intHomeScore !== null && e.intHomeScore !== undefined && e.intHomeScore !== '';
             return { t, home: e.strHomeTeam, away: e.strAwayTeam, hl: e.strHomeTeamBadge || '', al: e.strAwayTeamBadge || '', hs: done ? e.intHomeScore : '', as: done ? e.intAwayScore : '', state: done ? 'post' : 'pre', detail: e.strStatus || '', clock: '', noTime: !hasTime };
         }
+        // Only matches that are live or still to come (no finished games), soonest first
+        function evUpcoming(m) { return m.state === 'in' || (m.state !== 'post' && m.t >= Date.now() - 3 * 36e5); }
         function evWindow(list, from, to) {
             const seen = {};
-            const all = list.filter(m => { const k = m.home + m.away + m.t; if (seen[k] || !m.home || !m.away || !Number.isFinite(m.t)) return false; seen[k] = 1; return true; }).sort((a, b) => a.t - b.t);
-            const t0 = Date.parse(from + 'T00:00:00'), t1 = Date.parse(to + 'T23:59:59');
-            const win = all.filter(m => m.t >= t0 && m.t <= t1);
-            if (win.length) return win;
-            const now = Date.now(); // league break: show last 10 and next 10 matches
-            return all.filter(m => m.t < now).slice(-10).concat(all.filter(m => m.t >= now).slice(0, 10));
+            const up = list.filter(m => { const k = m.home + m.away + m.t; if (seen[k] || !m.home || !m.away || !Number.isFinite(m.t)) return false; seen[k] = 1; return evUpcoming(m); }).sort((a, b) => a.t - b.t);
+            const t1 = Date.parse(to + 'T23:59:59');
+            const win = up.filter(m => m.t <= t1 || m.state === 'in');
+            return win.length ? win : up.slice(0, 10); // league break: show the next 10 matches
         }
         // openfootball (public-domain data on GitHub): fixtures + results of the season, no logos
         async function evOpenFootball(slug) {
@@ -7378,7 +7378,7 @@
             return { t: Date.parse(e.date), home: (h.team && h.team.displayName) || '', away: (a.team && a.team.displayName) || '', hl: (h.team && h.team.logo) || '', al: (a.team && a.team.logo) || '', hs: h.score, as: a.score, state: st.state || 'pre', detail: st.shortDetail || st.description || '', clock: (e.status && e.status.displayClock) || '' };
         }
         function evSchedule(lg) {
-            const from = isoAdd(todayIso(), -7), to = isoAdd(todayIso(), 21); // last week + next 3 weeks
+            const from = isoAdd(todayIso(), -1), to = isoAdd(todayIso(), 21); // upcoming matches, next 3 weeks
             const ymd = s => s.replace(/-/g, '');
             const espn = async (a, b) => {
                 const d = await evGetJson(`${EV_ESPN}site/v2/sports/soccer/${lg[1]}/scoreboard?dates=${ymd(a)}-${ymd(b)}&limit=300`, 7000);
@@ -7387,9 +7387,9 @@
             const P = [];
             if (!EV_NO_ESPN[lg[1]]) P.push(['ESPN', async () => {
                 const list = await espn(from, to);
-                if (list.some(m => m.t >= Date.now() - 864e5)) return evWindow(list, from, to);
+                if (list.some(evUpcoming)) return evWindow(list, from, to);
                 // league break: look further ahead and behind so there is always something to show
-                try { return evWindow(await espn(isoAdd(todayIso(), -30), isoAdd(todayIso(), 75)), from, to); } catch (_) { return evWindow(list, from, to); }
+                try { return evWindow(await espn(isoAdd(todayIso(), -1), isoAdd(todayIso(), 90)), from, to); } catch (_) { return evWindow(list, from, to); }
             }]);
             P.push(['TheSportsDB', async () => {
                 // next games + latest results + full season, merged, so at least 2 weeks of fixtures show
@@ -7405,7 +7405,7 @@
                 return evWindow(rs.flatMap(r => ok(r)).map(evSdbMap), from, to);
             }]);
             if (EV_OF_CODE[lg[1]]) P.push(['GitHub', async () => evWindow((await evOpenFootball(lg[1])).map(evOfMap), from, to)]);
-            return evTry('galmee_fx5_' + lg[1], () => evRace(P));
+            return evTry('galmee_fx6_' + lg[1], () => evRace(P));
         }
         function evStandings(lg) {
             const P = [];
@@ -7470,7 +7470,8 @@
             return `${wd}, ${new Date(iso + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}`;
         }
         function evDrawSchedule(body, data, note) {
-            const list = data.slice().sort((a, b) => a.t - b.t);
+            const list = data.filter(evUpcoming).sort((a, b) => a.t - b.t);
+            if (!list.length) { body.innerHTML = '<div class="ev-msg">No upcoming matches found for this league right now.</div>'; return; }
             const groups = {};
             list.forEach(m => { const k = isoFromDate(new Date(m.t)); (groups[k] = groups[k] || []).push(m); });
             const today = todayIso();
@@ -7505,7 +7506,7 @@
             const draw = (d, n) => (tab === 'standings' ? evDrawStandings : evDrawSchedule)(body, d, n);
             // show the last saved copy instantly, then refresh in the background
             let cached = null;
-            try { const c = JSON.parse(localStorage.getItem((tab === 'standings' ? 'galmee_st4_' : 'galmee_fx5_') + lg[1]) || 'null'); if (c && c.data && c.data.length) cached = c.data; } catch (_) {}
+            try { const c = JSON.parse(localStorage.getItem((tab === 'standings' ? 'galmee_st4_' : 'galmee_fx6_') + lg[1]) || 'null'); if (c && c.data && c.data.length) cached = c.data; } catch (_) {}
             if (cached) draw(cached, 'Updating…');
             try {
                 const r = await (tab === 'standings' ? evStandings(lg) : evSchedule(lg));
@@ -8442,7 +8443,7 @@
 
         // ---- Check for updates: silently refreshes caches & service worker, then shows Updated ----
         // Keep APP_BUILD equal to the version number in CACHE_NAME inside sw.js
-        const APP_BUILD = 'v116';
+        const APP_BUILD = 'v117';
         function buildNum(v) { return parseInt(String(v || '').replace(/\D/g, ''), 10) || 0; }
         (function () { const el = document.getElementById('appVersionLabel'); if (el) el.textContent = APP_BUILD; })();
 
