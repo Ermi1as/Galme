@@ -7257,34 +7257,32 @@
             bind();
         }
 
-        // ---- Football (ESPN public scores, with proxy + TheSportsDB backups) ----
+        // ---- Football: own server (optional) -> ESPN -> TheSportsDB -> openfootball (GitHub) ----
         const EV_SDB = 'https://www.thesportsdb.com/api/v1/json/3/';
         const EV_ESPN = 'https://site.api.espn.com/apis/';
         // [name, ESPN slug, TheSportsDB league id]
         const EV_LEAGUES = [['Ethiopian Premier League', 'eth.1', 4959], ['English Premier League', 'eng.1', 4328], ['UEFA Champions League', 'uefa.champions', 4480], ['Bundesliga', 'ger.1', 4331], ['La Liga', 'esp.1', 4335], ['Serie A', 'ita.1', 4332]];
+        const EV_OF_CODE = { 'eng.1': 'en.1', 'ger.1': 'de.1', 'esp.1': 'es.1', 'ita.1': 'it.1' };
         var evFbNotes = '';
 
+        function evApiBase() { try { return (localStorage.getItem('galmee_football_api') || '').trim().replace(/\/+$/, ''); } catch (_) { return ''; } }
         async function evGetJson(url, ms) {
             const ctl = new AbortController();
-            const timer = setTimeout(() => ctl.abort(), ms || 12000);
+            const timer = setTimeout(() => ctl.abort(), ms || 8000);
             try {
                 const res = await fetch(url, { signal: ctl.signal });
                 if (!res.ok) throw new Error('HTTP ' + res.status);
                 return await res.json();
+            } catch (e) {
+                if (e && e.name === 'AbortError') throw new Error('timed out');
+                throw e;
             } finally { clearTimeout(timer); }
         }
-        // Direct first, then two public CORS proxies if the browser blocks the direct call
-        async function evGetJsonAny(url) {
-            const routes = [url, 'https://corsproxy.io/?url=' + encodeURIComponent(url), 'https://api.allorigins.win/raw?url=' + encodeURIComponent(url)];
-            let last;
-            for (const u of routes) { try { return await evGetJson(u, 8000); } catch (e) { last = e; } }
-            throw last;
-        }
-        // Run fn, keep the result for offline use, fall back to the last saved copy if it fails
+        // Save fresh data for next time; if the network fails, hand back the last saved copy
         async function evTry(key, fn) {
             try {
                 const data = await fn();
-                try { localStorage.setItem(key, JSON.stringify({ t: Date.now(), data })); } catch (_) {}
+                if (data && data.length) { try { localStorage.setItem(key, JSON.stringify({ t: Date.now(), data })); } catch (_) {} }
                 return { data, stale: false };
             } catch (err) {
                 try {
@@ -7294,19 +7292,33 @@
                 throw err;
             }
         }
-        // Start all providers at once, use the first (in priority order) that returns data
-        async function evFirstData(providers) {
-            const runs = providers.map(([label, fn]) => fn().then(r => ({ label, r }), e => ({ label, e })));
-            const notes = []; let reached = false;
-            for (const run of runs) {
-                const o = await run;
-                if (o.e) notes.push(o.label + ': ' + (o.e.message || o.e));
-                else if (o.r && o.r.length) { evFbNotes = ''; return o.r; }
-                else { reached = true; notes.push(o.label + ': no data'); }
-            }
-            evFbNotes = notes.join(' | ');
-            if (reached) return [];
-            throw new Error(evFbNotes);
+        // Run all providers at once. Use the best-priority one that has data (waits at most 0.8 s for better ones).
+        function evRace(providers) {
+            return new Promise((resolve, reject) => {
+                if (!providers.length) return reject(new Error('no data source available'));
+                const res = new Array(providers.length).fill(null);
+                let done = 0, timer = null, finished = false;
+                const finish = () => {
+                    if (finished) return; finished = true; clearTimeout(timer);
+                    const ok = res.find(x => x && x.r && x.r.length);
+                    if (ok) { evFbNotes = ''; return resolve(ok.r); }
+                    const notes = res.map((x, i) => x ? (x.e ? `${x.label}: ${x.e.message || x.e}` : `${x.label}: no data`) : `${providers[i][0]}: no answer`);
+                    evFbNotes = notes.join(' | ');
+                    if (res.some(x => x && !x.e)) resolve([]); else reject(new Error(evFbNotes));
+                };
+                const check = () => {
+                    if (done === providers.length) return finish();
+                    const first = res.findIndex(x => x && x.r && x.r.length);
+                    if (first >= 0) {
+                        if (res.slice(0, first).every(x => x)) return finish();
+                        if (!timer) timer = setTimeout(finish, 800);
+                    }
+                };
+                providers.forEach(([label, fn], i) => {
+                    let p; try { p = Promise.resolve(fn()); } catch (e) { p = Promise.reject(e); }
+                    p.then(r => { res[i] = { label, r }; }, e => { res[i] = { label, e }; }).then(() => { done++; check(); });
+                });
+            });
         }
         function evSdbSeasons() { const y = new Date().getFullYear(); return [`${y}-${y + 1}`, `${y - 1}-${y}`, `${y}`]; }
         function evSdbMap(e) {
@@ -7314,78 +7326,114 @@
             const done = e.intHomeScore !== null && e.intHomeScore !== undefined && e.intHomeScore !== '';
             return { t: Date.parse(`${e.dateEvent}T${hasTime ? e.strTime.slice(0, 8) : '12:00:00'}${hasTime ? 'Z' : ''}`), home: e.strHomeTeam, away: e.strAwayTeam, hl: e.strHomeTeamBadge || '', al: e.strAwayTeamBadge || '', hs: done ? e.intHomeScore : '', as: done ? e.intAwayScore : '', state: done ? 'post' : 'pre', detail: e.strStatus || '', clock: '', noTime: !hasTime };
         }
-
-        async function evEspnSchedule(slug, from, to) {
-            const ymd = s => s.replace(/-/g, '');
-            const d = await evGetJsonAny(`${EV_ESPN}site/v2/sports/soccer/${slug}/scoreboard?dates=${ymd(from)}-${ymd(to)}&limit=300`);
-            return ((d && d.events) || []).map(e => {
-                const c = (e.competitions || [])[0] || {}, cp = c.competitors || [];
-                const h = cp.find(x => x.homeAway === 'home') || cp[0] || {}, a = cp.find(x => x.homeAway === 'away') || cp[1] || {};
-                const st = (e.status && e.status.type) || {};
-                return { t: Date.parse(e.date), home: (h.team && h.team.displayName) || '', away: (a.team && a.team.displayName) || '', hl: (h.team && h.team.logo) || '', al: (a.team && a.team.logo) || '', hs: h.score, as: a.score, state: st.state || 'pre', detail: st.shortDetail || st.description || '', clock: (e.status && e.status.displayClock) || '' };
-            }).filter(m => m.home && m.away && Number.isFinite(m.t));
-        }
-        async function evSdbSchedule(id, from, to) {
+        function evWindow(list, from, to) {
+            const seen = {};
+            const all = list.filter(m => { const k = m.home + m.away + m.t; if (seen[k] || !m.home || !m.away || !Number.isFinite(m.t)) return false; seen[k] = 1; return true; }).sort((a, b) => a.t - b.t);
             const t0 = Date.parse(from + 'T00:00:00'), t1 = Date.parse(to + 'T23:59:59');
-            let all = [];
-            try {
-                for (const se of evSdbSeasons()) {
-                    const d = await evGetJson(`${EV_SDB}eventsseason.php?id=${id}&s=${se}`);
-                    all = ((d && d.events) || []).map(evSdbMap).filter(m => m.home && m.away && Number.isFinite(m.t));
-                    if (all.length) break;
-                }
-            } catch (_) {}
-            if (!all.length) {
-                const rs = await Promise.allSettled([evGetJson(`${EV_SDB}eventspastleague.php?id=${id}`), evGetJson(`${EV_SDB}eventsnextleague.php?id=${id}`)]);
-                if (rs.every(r => r.status === 'rejected')) throw rs[0].reason;
-                rs.forEach(r => { if (r.status === 'fulfilled') all = all.concat(((r.value && r.value.events) || []).map(evSdbMap)); });
-                const seen = {};
-                all = all.filter(m => { const k = m.home + m.away + m.t; if (seen[k] || !m.home || !m.away || !Number.isFinite(m.t)) return false; seen[k] = 1; return true; });
-            }
-            all.sort((a, b) => a.t - b.t);
             const win = all.filter(m => m.t >= t0 && m.t <= t1);
             if (win.length) return win;
-            // Nothing in the window (league break): show the last 10 and next 10 matches instead
-            const now = Date.now();
+            const now = Date.now(); // league break: show last 10 and next 10 matches
             return all.filter(m => m.t < now).slice(-10).concat(all.filter(m => m.t >= now).slice(0, 10));
         }
+        // openfootball (public-domain data on GitHub): fixtures + results of the season, no logos
+        async function evOpenFootball(slug) {
+            const code = EV_OF_CODE[slug];
+            if (!code) throw new Error('not covered');
+            const d0 = new Date(), start = d0.getMonth() >= 6 ? d0.getFullYear() : d0.getFullYear() - 1;
+            const seasons = [`${start}-${String(start + 1).slice(2)}`, `${start - 1}-${String(start).slice(2)}`];
+            let last = new Error('no file');
+            for (const se of seasons) {
+                for (const base of ['https://raw.githubusercontent.com/openfootball/football.json/master/', 'https://cdn.jsdelivr.net/gh/openfootball/football.json@master/']) {
+                    try { const d = await evGetJson(`${base}${se}/${code}.json`, 7000); if (d && d.matches && d.matches.length) return d.matches; } catch (e) { last = e; }
+                }
+            }
+            throw last;
+        }
+        function evOfName(t) { const n = (t && t.name) || t || ''; return String(n).replace(/^AFC /, '').replace(/ (AFC|FC)$/, ''); }
+        function evOfMap(m) {
+            const ft = m.score && m.score.ft, done = Array.isArray(ft) && ft.length === 2;
+            return { t: Date.parse(m.date + 'T12:00:00'), home: evOfName(m.team1), away: evOfName(m.team2), hl: '', al: '', hs: done ? String(ft[0]) : '', as: done ? String(ft[1]) : '', state: done ? 'post' : 'pre', detail: '', clock: '', noTime: true };
+        }
+
         function evSchedule(lg) {
-            const from = isoAdd(todayIso(), -8), to = isoAdd(todayIso(), 10);
-            return evTry('galmee_fx3_' + lg[1], () => evFirstData([
-                ['ESPN', () => evEspnSchedule(lg[1], from, to)],
-                ['TheSportsDB', () => evSdbSchedule(lg[2], from, to)]
-            ]));
+            const from = isoAdd(todayIso(), -8), to = isoAdd(todayIso(), 10), base = evApiBase();
+            const P = [];
+            if (base) P.push(['Server', async () => await evGetJson(`${base}/api/schedule?league=${encodeURIComponent(lg[1])}`, 10000)]);
+            P.push(['ESPN', async () => {
+                const ymd = s => s.replace(/-/g, '');
+                const d = await evGetJson(`${EV_ESPN}site/v2/sports/soccer/${lg[1]}/scoreboard?dates=${ymd(from)}-${ymd(to)}&limit=300`, 6000);
+                return ((d && d.events) || []).map(e => {
+                    const c = (e.competitions || [])[0] || {}, cp = c.competitors || [];
+                    const h = cp.find(x => x.homeAway === 'home') || cp[0] || {}, a = cp.find(x => x.homeAway === 'away') || cp[1] || {};
+                    const st = (e.status && e.status.type) || {};
+                    return { t: Date.parse(e.date), home: (h.team && h.team.displayName) || '', away: (a.team && a.team.displayName) || '', hl: (h.team && h.team.logo) || '', al: (a.team && a.team.logo) || '', hs: h.score, as: a.score, state: st.state || 'pre', detail: st.shortDetail || st.description || '', clock: (e.status && e.status.displayClock) || '' };
+                }).filter(m => m.home && m.away && Number.isFinite(m.t));
+            }]);
+            P.push(['TheSportsDB', async () => {
+                let all = [];
+                for (const se of evSdbSeasons()) {
+                    const d = await evGetJson(`${EV_SDB}eventsseason.php?id=${lg[2]}&s=${se}`, 6000);
+                    all = ((d && d.events) || []).map(evSdbMap);
+                    if (all.length) break;
+                }
+                return evWindow(all, from, to);
+            }]);
+            if (EV_OF_CODE[lg[1]]) P.push(['GitHub', async () => evWindow((await evOpenFootball(lg[1])).map(evOfMap), from, to)]);
+            return evTry('galmee_fx4_' + lg[1], () => evRace(P));
         }
         function evStandings(lg) {
-            return evTry('galmee_st3_' + lg[1], () => evFirstData([
-                ['ESPN', async () => {
-                    const d = await evGetJsonAny(`${EV_ESPN}v2/sports/soccer/${lg[1]}/standings`);
-                    const entries = [];
-                    (function walk(n) { if (!n) return; if (n.standings && n.standings.entries) entries.push(...n.standings.entries); (n.children || []).forEach(walk); })(d);
-                    const rows = entries.map(en => {
-                        const st = {}; (en.stats || []).forEach(s => { st[s.name] = s.value; });
-                        return { team: en.team.displayName, logo: (en.team.logos && en.team.logos[0] && en.team.logos[0].href) || '', rank: st.rank, p: st.gamesPlayed, w: st.wins, d: st.ties, l: st.losses, gd: st.pointDifferential, pts: st.points };
+            const base = evApiBase();
+            const P = [];
+            if (base) P.push(['Server', async () => await evGetJson(`${base}/api/standings?league=${encodeURIComponent(lg[1])}`, 10000)]);
+            P.push(['ESPN', async () => {
+                const d = await evGetJson(`${EV_ESPN}v2/sports/soccer/${lg[1]}/standings`, 6000);
+                const entries = [];
+                (function walk(n) { if (!n) return; if (n.standings && n.standings.entries) entries.push(...n.standings.entries); (n.children || []).forEach(walk); })(d);
+                const rows = entries.map(en => {
+                    const st = {}; (en.stats || []).forEach(s => { st[s.name] = s.value; });
+                    return { team: en.team.displayName, logo: (en.team.logos && en.team.logos[0] && en.team.logos[0].href) || '', rank: st.rank, p: st.gamesPlayed, w: st.wins, d: st.ties, l: st.losses, gd: st.pointDifferential, pts: st.points };
+                });
+                rows.sort((a, b) => ((a.rank || 99) - (b.rank || 99)) || ((b.pts || 0) - (a.pts || 0)));
+                return rows;
+            }]);
+            P.push(['TheSportsDB', async () => {
+                for (const se of evSdbSeasons()) {
+                    const d = await evGetJson(`${EV_SDB}lookuptable.php?l=${lg[2]}&s=${se}`, 6000);
+                    const t = (d && d.table) || [];
+                    if (t.length) return t.map(r => ({ team: r.strTeam, logo: r.strBadge || r.strTeamBadge || '', rank: +r.intRank, p: r.intPlayed, w: r.intWin, d: r.intDraw, l: r.intLoss, gd: r.intGoalDifference, pts: r.intPoints }));
+                }
+                return [];
+            }]);
+            if (EV_OF_CODE[lg[1]]) P.push(['GitHub', async () => {
+                const T = {};
+                (await evOpenFootball(lg[1])).map(evOfMap).forEach(m => {
+                    if (m.state !== 'post') return;
+                    [[m.home, +m.hs, +m.as], [m.away, +m.as, +m.hs]].forEach(([n, gf, ga]) => {
+                        const r = T[n] || (T[n] = { team: n, logo: '', p: 0, w: 0, d: 0, l: 0, gf: 0, ga: 0, pts: 0 });
+                        r.p++; r.gf += gf; r.ga += ga;
+                        if (gf > ga) { r.w++; r.pts += 3; } else if (gf === ga) { r.d++; r.pts += 1; } else r.l++;
                     });
-                    rows.sort((a, b) => ((a.rank || 99) - (b.rank || 99)) || ((b.pts || 0) - (a.pts || 0)));
-                    return rows;
-                }],
-                ['TheSportsDB', async () => {
-                    for (const se of evSdbSeasons()) {
-                        const d = await evGetJson(`${EV_SDB}lookuptable.php?l=${lg[2]}&s=${se}`);
-                        const t = (d && d.table) || [];
-                        if (t.length) return t.map(r => ({ team: r.strTeam, logo: r.strBadge || r.strTeamBadge || '', rank: +r.intRank, p: r.intPlayed, w: r.intWin, d: r.intDraw, l: r.intLoss, gd: r.intGoalDifference, pts: r.intPoints }));
-                    }
-                    return [];
-                }]
-            ]));
+                });
+                return Object.values(T).map(r => Object.assign(r, { gd: r.gf - r.ga })).sort((a, b) => b.pts - a.pts || b.gd - a.gd || b.gf - a.gf).map((r, i) => Object.assign(r, { rank: i + 1 }));
+            }]);
+            return evTry('galmee_st4_' + lg[1], () => evRace(P));
         }
 
         function evRenderFootball() {
             const s = evState(), el = document.getElementById('evp-football');
             if (s.lgTab !== 'standings') s.lgTab = 'schedule';
             if (s.league === null) {
-                el.innerHTML = `<div class="ev-card" style="padding:4px 12px;">` + EV_LEAGUES.map((l, i) => `<button type="button" class="ev-lg" data-lg="${i}"><span class="b">⚽</span>${l[0]}</button>`).join('') + `</div>`;
+                el.innerHTML = `<div class="ev-card" style="padding:4px 12px;">` + EV_LEAGUES.map((l, i) => `<button type="button" class="ev-lg" data-lg="${i}"><span class="b">⚽</span>${l[0]}</button>`).join('') + `</div>
+                    <div class="ev-card"><h4>Football server (optional)</h4>
+                    <div class="form-field"><input type="url" id="evFbApi" placeholder="https://your-space.hf.space" value="${escapeHtml(evApiBase())}"></div>
+                    <div class="ev-hint" style="margin:0 0 8px;">Makes football data faster and more stable. Leave empty to use the free public sources.</div>
+                    <button type="button" class="ev-btn" id="evFbApiSave">Save</button></div>`;
                 el.querySelectorAll('[data-lg]').forEach(b => b.addEventListener('click', () => { s.league = +b.dataset.lg; s.lgTab = 'schedule'; evRenderFootball(); }));
+                document.getElementById('evFbApiSave').addEventListener('click', () => {
+                    const v = document.getElementById('evFbApi').value.trim();
+                    try { if (v) localStorage.setItem('galmee_football_api', v); else localStorage.removeItem('galmee_football_api'); } catch (_) {}
+                    if (typeof showToast === 'function') showToast(v ? 'Football server saved' : 'Football server removed');
+                });
                 return;
             }
             const lg = EV_LEAGUES[s.league];
@@ -7400,43 +7448,51 @@
         }
         function evNote() { return evFbNotes ? '<br><small>' + escapeHtml(evFbNotes) + '</small>' : ''; }
         function evTeamImg(u) { return /^https?:\/\//i.test(u || '') ? `<img src="${escapeHtml(u)}" alt="" loading="lazy" onerror="this.style.visibility='hidden'">` : '<img alt="" style="visibility:hidden">'; }
+        function evDrawSchedule(body, data, note) {
+            const list = data.slice().sort((a, b) => a.t - b.t);
+            const groups = {};
+            list.forEach(m => { const k = isoFromDate(new Date(m.t)); (groups[k] = groups[k] || []).push(m); });
+            const today = todayIso();
+            let html = note ? `<div class="ev-hint" style="margin:0 0 8px;padding:8px 14px 0;">${escapeHtml(note)}</div>` : '';
+            Object.keys(groups).sort().forEach(iso => {
+                const e = isoToEthiopian(iso);
+                const dTxt = settings.ethCal ? `${ETH_MONTHS[e.month - 1]} ${e.day}` : new Date(iso + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+                html += `<div class="fx-day${iso === today ? ' today' : ''}">${EV_DAYS[isoWeekday(iso)]}, ${escapeHtml(dTxt)}${iso === today ? ' &middot; Today' : ''}</div>`;
+                groups[iso].forEach(m => {
+                    let mid;
+                    if (m.state === 'pre') mid = m.noTime ? 'vs' : new Date(m.t).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+                    else if (m.state === 'in') mid = `${escapeHtml(m.hs)} - ${escapeHtml(m.as)}<small class="live">${escapeHtml(m.clock || 'LIVE')}</small>`;
+                    else if (m.hs === '' || m.hs === undefined || m.hs === null) mid = escapeHtml(m.detail || '-');
+                    else mid = `${escapeHtml(m.hs)} - ${escapeHtml(m.as)}<small>FT</small>`;
+                    html += `<div class="fx-row"><span class="fx-h">${escapeHtml(m.home)}</span>${evTeamImg(m.hl)}<span class="fx-s">${mid}</span>${evTeamImg(m.al)}<span class="fx-a">${escapeHtml(m.away)}</span></div>`;
+                });
+            });
+            body.innerHTML = `<div class="ev-card" style="padding:0;overflow:hidden;">${html}</div>`;
+        }
+        function evDrawStandings(body, rows, note) {
+            body.innerHTML = `<div class="ev-card" style="padding:8px 10px;overflow-x:auto;">${note ? `<div class="ev-hint" style="margin:0 0 6px;">${escapeHtml(note)}</div>` : ''}<table class="ev-tbl"><tr><th>#</th><th class="t">Team</th><th>P</th><th>W</th><th>D</th><th>L</th><th>GD</th><th>Pts</th></tr>` +
+                rows.map((t, k) => `<tr><td>${escapeHtml(t.rank || k + 1)}</td><td class="t"><span class="fx-tn">${evTeamImg(t.logo)}${escapeHtml(t.team)}</span></td><td>${escapeHtml(t.p ?? '')}</td><td>${escapeHtml(t.w ?? '')}</td><td>${escapeHtml(t.d ?? '')}</td><td>${escapeHtml(t.l ?? '')}</td><td>${escapeHtml(t.gd ?? '')}</td><td><b>${escapeHtml(t.pts ?? '')}</b></td></tr>`).join('') + `</table></div>`;
+        }
         async function evLoadLeague(i, tab) {
             const body = document.getElementById('evLgBody'), lg = EV_LEAGUES[i];
             const alive = () => { const s = evState(); return s.pane === 'football' && s.league === i && s.lgTab === tab && document.getElementById('evLgBody') === body; };
             const msg = (m, retry) => { if (alive()) { body.innerHTML = `<div class="ev-msg">${m}${retry ? '<br><br><button type="button" class="ev-btn" id="evLgRetry">Retry</button>' : ''}</div>`; const b = document.getElementById('evLgRetry'); if (b) b.addEventListener('click', evRenderFootball); } };
+            const draw = (d, n) => (tab === 'standings' ? evDrawStandings : evDrawSchedule)(body, d, n);
+            // show the last saved copy instantly, then refresh in the background
+            let cached = null;
+            try { const c = JSON.parse(localStorage.getItem((tab === 'standings' ? 'galmee_st4_' : 'galmee_fx4_') + lg[1]) || 'null'); if (c && c.data && c.data.length) cached = c.data; } catch (_) {}
+            if (cached) draw(cached, 'Updating…');
             try {
-                if (tab === 'standings') {
-                    const r = await evStandings(lg);
-                    if (!alive()) return;
-                    if (!r.data.length) return msg('Standings are not available for this league yet.' + evNote());
-                    body.innerHTML = `<div class="ev-card" style="padding:8px 10px;overflow-x:auto;">${r.stale ? '<div class="ev-hint" style="margin:0 0 6px;">Offline, showing last saved data.</div>' : ''}<table class="ev-tbl"><tr><th>#</th><th class="t">Team</th><th>P</th><th>W</th><th>D</th><th>L</th><th>GD</th><th>Pts</th></tr>` +
-                        r.data.map((t, k) => `<tr><td>${escapeHtml(t.rank || k + 1)}</td><td class="t"><span class="fx-tn">${evTeamImg(t.logo)}${escapeHtml(t.team)}</span></td><td>${escapeHtml(t.p ?? '')}</td><td>${escapeHtml(t.w ?? '')}</td><td>${escapeHtml(t.d ?? '')}</td><td>${escapeHtml(t.l ?? '')}</td><td>${escapeHtml(t.gd ?? '')}</td><td><b>${escapeHtml(t.pts ?? '')}</b></td></tr>`).join('') + `</table></div>`;
-                    return;
-                }
-                const r = await evSchedule(lg);
+                const r = await (tab === 'standings' ? evStandings(lg) : evSchedule(lg));
                 if (!alive()) return;
-                const list = r.data.slice().sort((a, b) => a.t - b.t);
-                if (!list.length) return msg('No matches found for this league right now.' + evNote());
-                const groups = {};
-                list.forEach(m => { const k = isoFromDate(new Date(m.t)); (groups[k] = groups[k] || []).push(m); });
-                const today = todayIso();
-                let html = r.stale ? '<div class="ev-hint" style="margin:0 0 8px;">Offline, showing last saved data.</div>' : '';
-                Object.keys(groups).sort().forEach(iso => {
-                    const e = isoToEthiopian(iso);
-                    const dTxt = settings.ethCal ? `${ETH_MONTHS[e.month - 1]} ${e.day}` : new Date(iso + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-                    html += `<div class="fx-day${iso === today ? ' today' : ''}">${EV_DAYS[isoWeekday(iso)]}, ${escapeHtml(dTxt)}${iso === today ? ' &middot; Today' : ''}</div>`;
-                    groups[iso].forEach(m => {
-                        let mid;
-                        if (m.state === 'pre') mid = m.noTime ? 'vs' : new Date(m.t).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
-                        else if (m.state === 'in') mid = `${escapeHtml(m.hs)} - ${escapeHtml(m.as)}<small class="live">${escapeHtml(m.clock || 'LIVE')}</small>`;
-                        else if (m.hs === '' || m.hs === undefined) mid = escapeHtml(m.detail || '-');
-                        else mid = `${escapeHtml(m.hs)} - ${escapeHtml(m.as)}<small>FT</small>`;
-                        html += `<div class="fx-row"><span class="fx-h">${escapeHtml(m.home)}</span>${evTeamImg(m.hl)}<span class="fx-s">${mid}</span>${evTeamImg(m.al)}<span class="fx-a">${escapeHtml(m.away)}</span></div>`;
-                    });
-                });
-                body.innerHTML = `<div class="ev-card" style="padding:0;overflow:hidden;">${html}</div>`;
-                const t = body.querySelector('.fx-day.today'); if (t && t.previousElementSibling) t.scrollIntoView({ block: 'nearest' });
-            } catch (err) { msg('Football data could not be loaded.' + '<br><small>' + escapeHtml((err && err.message) || err) + '</small>', true); }
+                if (r.data.length) draw(r.data, r.stale ? 'Offline, showing last saved data.' : '');
+                else if (cached) draw(cached, '');
+                else msg((tab === 'standings' ? 'Standings are not available for this league yet.' : 'No matches found for this league right now.') + evNote());
+            } catch (err) {
+                if (!alive()) return;
+                if (cached) draw(cached, 'Offline, showing last saved data.');
+                else msg('Football data could not be loaded.<br><small>' + escapeHtml((err && err.message) || err) + '</small><br><small>Tip: set up your own football server (see the football_proxy folder) for stable data.</small>', true);
+            }
         }
 
         // ---- White glass date picker (replaces the dark native calendar popup) ----
@@ -8361,7 +8417,7 @@
 
         // ---- Check for updates: silently refreshes caches & service worker, then shows Updated ----
         // Keep APP_BUILD equal to the version number in CACHE_NAME inside sw.js
-        const APP_BUILD = 'v110';
+        const APP_BUILD = 'v111';
         function buildNum(v) { return parseInt(String(v || '').replace(/\D/g, ''), 10) || 0; }
         (function () { const el = document.getElementById('appVersionLabel'); if (el) el.textContent = APP_BUILD; })();
 

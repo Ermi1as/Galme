@@ -1,50 +1,23 @@
-# Bookkeeping Ledger (Galmee) – PWA
+---
+title: Galmee Football
+emoji: ⚽
+colorFrom: blue
+colorTo: indigo
+sdk: docker
+app_port: 7860
+---
 
-## Files
-- index.html – the full app
-- sw.js – service worker (offline, sync, widget)
-- manifest.json – install/PWA settings
-- icon-*.png, screenshot-*.png – icons and store screenshots
-- widgets/ – Windows widget data
-- .well-known/assetlinks.json – only for the Android TWA build (edit first)
-- _headers – no-cache rules for Netlify / Cloudflare Pages
+# Galmee football proxy
 
-## Run locally (do NOT double-click index.html – service workers need http)
-    python -m http.server 8080
-then open http://localhost:8080
+Small cached API used by the Football tab in the Bookkeeping Ledger app.
 
-## Deploy (https required)
-Upload the whole folder (keep the folder structure) to Netlify, Vercel,
-Cloudflare Pages or your own hosting, at the domain ROOT.
-Check https://yourdomain/sw.js and /manifest.json open in the browser.
+## Deploy on Hugging Face Spaces (free)
+1. Create a new Space -> SDK **Docker** -> blank.
+2. Upload `app.py`, `requirements.txt`, `Dockerfile`, `README.md`.
+3. Wait for "Running". Your URL is `https://<username>-<space-name>.hf.space`.
+4. Open `<your URL>/api/schedule?league=eng.1` in a browser. You should see JSON.
+5. In the app: Events -> Football -> "Football server" box -> paste the URL -> Save.
 
-## Android app with working fingerprint
-Fingerprint lock was removed; PIN Lock protects the app on every device.
+Also runs on any VPS: `pip install -r requirements.txt && uvicorn app:app --host 0.0.0.0 --port 7860`.
 
-## After updating files
-Change CACHE_NAME in sw.js (e.g. v55) so users receive the update.
-
-## Share this App (APK)
-Put your APK in the same folder as index.html and name it exactly  galmee.apk
-(the file name is set by APK_FILE in index.html). The Share button then
-shares that file where the phone allows it, otherwise it shares the link to it.
-Without galmee.apk, it shares the link to the website instead.
-
-## Check for Updates
-Compares the live sw.js version with APP_BUILD inside index.html. If the server
-is newer it shows what is new (from changelog.json) and refreshes the whole app:
-it removes the service worker and stored files, then reloads from the server.
-If already up to date it offers to refresh the app anyway.
-
-To publish an update:
-1. Change CACHE_NAME in sw.js (for example 'bookkeeping-ledger-v76')
-2. Change APP_BUILD in index.html to the same number ('v76')
-3. Add an entry for v76 to changelog.json (list of short change notes)
-4. Upload all files.
-
-## Search, filter and statement (Budget tab)
-Search bar above the Budget list opens Search & Statement: search by account,
-category, note, amount or type; filter by date (30/60/90/180 days, all time or
-custom), type, account and category. Download the result as a CSV statement
-(opens in Excel/Sheets) or use PDF / Print. The download icon next to the search
-bar downloads the last 30 days of all records in one tap.
+Leagues: eth.1, eng.1, uefa.champions, ger.1, esp.1, ita.1.

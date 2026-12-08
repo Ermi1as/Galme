@@ -1,4 +1,8 @@
 {
+  "v111": [
+    "Football now loads fast and stays stable: shows saved data instantly, races several sources (your own server, ESPN, TheSportsDB, GitHub open data) and falls back automatically.",
+    "Optional football server setting (Events > Football) for the most reliable data."
+  ],
   "v110": [
     "Football schedule more reliable: tries ESPN, backup routes and TheSportsDB; shows last/next matches during breaks and a clear error reason if it cannot load."
   ],
