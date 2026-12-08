@@ -1918,13 +1918,15 @@
         .evpk-opt:disabled { opacity: 0.4; }
         .fx-day { background: rgba(120, 130, 150, 0.14); color: var(--text); font-weight: 800; font-size: 0.9rem; padding: 10px 14px; }
         .fx-day.today { color: var(--header-bg); }
-        .fx-row { display: grid; grid-template-columns: 1fr 34px 62px 34px 1fr; gap: 6px; align-items: center; padding: 10px 8px; border-top: 1px solid var(--border); color: var(--text); font-size: 0.88rem; }
+        .fx-row { display: grid; grid-template-columns: 1fr 30px 74px 30px 1fr; gap: 6px; align-items: center; padding: 10px 8px; border-top: 1px solid var(--border); color: var(--text); font-size: 0.88rem; }
         .fx-row img, .fx-tn img { width: 30px; height: 30px; object-fit: contain; }
         .fx-h { text-align: right; font-weight: 700; }
         .fx-a { text-align: left; font-weight: 700; }
         .fx-s { text-align: center; font-weight: 800; line-height: 1.2; }
         .fx-s small { display: block; font-size: 0.65rem; color: var(--text-muted); font-weight: 600; }
         .fx-s small.live { color: #ef4444; }
+        .fx-s small.fx-tm { color: var(--text); }
+        .fx-s small.fx-dt { font-size: 0.6rem; font-weight: 700; white-space: nowrap; }
         .fx-tn { display: flex; align-items: center; gap: 8px; font-weight: 700; }
         .fx-tn img { width: 22px; height: 22px; }
     </style>
@@ -7258,7 +7260,16 @@
         }
 
         // ---- Football (free, no key): ESPN + TheSportsDB + openfootball (GitHub), raced in parallel ----
-        const EV_SDB = 'https://www.thesportsdb.com/api/v1/json/3/';
+        const EV_SDB_KEYS = ['123', '3'];
+        const EV_NO_ESPN = { 'eth.1': 1 }; // ESPN has no Ethiopian league (returns HTTP 400)
+        // TheSportsDB free API: tries the documented free key (123), then the older one (3)
+        async function evSdbGet(path, ms) {
+            let last;
+            for (const k of EV_SDB_KEYS) {
+                try { return await evGetJson(`https://www.thesportsdb.com/api/v1/json/${k}/${path}`, ms || 7000); } catch (e) { last = e; }
+            }
+            throw last;
+        }
         const EV_ESPN = 'https://site.api.espn.com/apis/';
         // [name, ESPN slug, TheSportsDB league id]
         const EV_LEAGUES = [['Ethiopian Premier League', 'eth.1', 4959], ['English Premier League', 'eng.1', 4328], ['UEFA Champions League', 'uefa.champions', 4480], ['Bundesliga', 'ger.1', 4331], ['La Liga', 'esp.1', 4335], ['Serie A', 'ita.1', 4332]];
@@ -7374,22 +7385,22 @@
                 return ((d && d.events) || []).map(evEspnMap).filter(m => m.home && m.away && Number.isFinite(m.t));
             };
             const P = [];
-            P.push(['ESPN', async () => {
+            if (!EV_NO_ESPN[lg[1]]) P.push(['ESPN', async () => {
                 const list = await espn(from, to);
                 if (list.some(m => m.t >= Date.now() - 864e5)) return evWindow(list, from, to);
                 // league break: look further ahead and behind so there is always something to show
-                return evWindow(await espn(isoAdd(todayIso(), -30), isoAdd(todayIso(), 75)), from, to);
+                try { return evWindow(await espn(isoAdd(todayIso(), -30), isoAdd(todayIso(), 75)), from, to); } catch (_) { return evWindow(list, from, to); }
             }]);
             P.push(['TheSportsDB', async () => {
                 // "latest results" + "next games" for the league; each includes kickoff time (UTC)
                 const [nx, pv] = await Promise.all([
-                    evGetJson(`${EV_SDB}eventsnextleague.php?id=${lg[2]}`, 7000).catch(() => null),
-                    evGetJson(`${EV_SDB}eventspastleague.php?id=${lg[2]}`, 7000).catch(() => null)
+                    evSdbGet(`eventsnextleague.php?id=${lg[2]}`).catch(() => null),
+                    evSdbGet(`eventspastleague.php?id=${lg[2]}`).catch(() => null)
                 ]);
                 const all = [].concat((nx && nx.events) || [], (pv && pv.events) || []).map(evSdbMap);
                 if (all.length) return evWindow(all, from, to);
                 for (const se of evSdbSeasons()) {
-                    const d = await evGetJson(`${EV_SDB}eventsseason.php?id=${lg[2]}&s=${se}`, 7000);
+                    const d = await evSdbGet(`eventsseason.php?id=${lg[2]}&s=${se}`);
                     const l = ((d && d.events) || []).map(evSdbMap);
                     if (l.length) return evWindow(l, from, to);
                 }
@@ -7400,7 +7411,7 @@
         }
         function evStandings(lg) {
             const P = [];
-            P.push(['ESPN', async () => {
+            if (!EV_NO_ESPN[lg[1]]) P.push(['ESPN', async () => {
                 const d = await evGetJson(`${EV_ESPN}v2/sports/soccer/${lg[1]}/standings`, 6000);
                 const entries = [];
                 (function walk(n) { if (!n) return; if (n.standings && n.standings.entries) entries.push(...n.standings.entries); (n.children || []).forEach(walk); })(d);
@@ -7413,7 +7424,7 @@
             }]);
             P.push(['TheSportsDB', async () => {
                 for (const se of evSdbSeasons()) {
-                    const d = await evGetJson(`${EV_SDB}lookuptable.php?l=${lg[2]}&s=${se}`, 6000);
+                    const d = await evSdbGet(`lookuptable.php?l=${lg[2]}&s=${se}`);
                     const t = (d && d.table) || [];
                     if (t.length) return t.map(r => ({ team: r.strTeam, logo: r.strBadge || r.strTeamBadge || '', rank: +r.intRank, p: r.intPlayed, w: r.intWin, d: r.intDraw, l: r.intLoss, gd: r.intGoalDifference, pts: r.intPoints }));
                 }
@@ -7455,22 +7466,31 @@
         }
         function evNote() { return evFbNotes ? '<br><small>' + escapeHtml(evFbNotes) + '</small>' : ''; }
         function evTeamImg(u) { return /^https?:\/\//i.test(u || '') ? `<img src="${escapeHtml(u)}" alt="" loading="lazy" onerror="this.style.visibility='hidden'">` : '<img alt="" style="visibility:hidden">'; }
+        function evDateLbl(iso) {
+            const wd = EV_DAYS[isoWeekday(iso)].slice(0, 3);
+            if (settings.ethCal) { const e = isoToEthiopian(iso); return `${wd} ${ETH_MONTHS[e.month - 1]} ${e.day}`; }
+            return `${wd}, ${new Date(iso + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}`;
+        }
         function evDrawSchedule(body, data, note) {
             const list = data.slice().sort((a, b) => a.t - b.t);
             const groups = {};
             list.forEach(m => { const k = isoFromDate(new Date(m.t)); (groups[k] = groups[k] || []).push(m); });
             const today = todayIso();
-            let html = note ? `<div class="ev-hint" style="margin:0 0 8px;padding:8px 14px 0;">${escapeHtml(note)}</div>` : '';
+            let tz = ''; try { tz = new Date().toLocaleTimeString('en-US', { timeZoneName: 'short' }).split(' ').pop(); } catch (_) {}
+            let html = `<div class="ev-hint" style="margin:0 0 8px;padding:8px 14px 0;">${note ? escapeHtml(note) + ' ' : ''}Kickoff times are in your local time${tz ? ' (' + escapeHtml(tz) + ')' : ''}.</div>`;
             Object.keys(groups).sort().forEach(iso => {
                 const e = isoToEthiopian(iso);
                 const dTxt = settings.ethCal ? `${ETH_MONTHS[e.month - 1]} ${e.day}` : new Date(iso + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
                 html += `<div class="fx-day${iso === today ? ' today' : ''}">${EV_DAYS[isoWeekday(iso)]}, ${escapeHtml(dTxt)}${iso === today ? ' &middot; Today' : ''}</div>`;
                 groups[iso].forEach(m => {
                     let mid;
-                    if (m.state === 'pre') mid = m.noTime ? 'vs' : new Date(m.t).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
-                    else if (m.state === 'in') mid = `${escapeHtml(m.hs)} - ${escapeHtml(m.as)}<small class="live">${escapeHtml(m.clock || 'LIVE')}</small>`;
-                    else if (m.hs === '' || m.hs === undefined || m.hs === null) mid = escapeHtml(m.detail || '-');
-                    else mid = `${escapeHtml(m.hs)} - ${escapeHtml(m.as)}<small>FT</small>`;
+                    const tm = m.noTime ? 'Time TBA' : new Date(m.t).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+                    const dl = `<small class="fx-dt">${escapeHtml(evDateLbl(iso))}</small>`;
+                    const tl = `<small class="fx-dt fx-tm">${escapeHtml(tm)}</small>`;
+                    if (m.state === 'pre') mid = (m.noTime ? 'vs' : escapeHtml(tm)) + dl + (m.noTime ? tl : '');
+                    else if (m.state === 'in') mid = `${escapeHtml(m.hs)} - ${escapeHtml(m.as)}<small class="live">${escapeHtml(m.clock || 'LIVE')}</small>${dl}${tl}`;
+                    else if (m.hs === '' || m.hs === undefined || m.hs === null) mid = escapeHtml(m.detail || '-') + dl + tl;
+                    else mid = `${escapeHtml(m.hs)} - ${escapeHtml(m.as)}<small>FT</small>${dl}${tl}`;
                     html += `<div class="fx-row"><span class="fx-h">${escapeHtml(m.home)}</span>${evTeamImg(m.hl)}<span class="fx-s">${mid}</span>${evTeamImg(m.al)}<span class="fx-a">${escapeHtml(m.away)}</span></div>`;
                 });
             });
@@ -7498,7 +7518,7 @@
             } catch (err) {
                 if (!alive()) return;
                 if (cached) draw(cached, 'Offline, showing last saved data.');
-                else msg('Football data could not be loaded.<br><small>' + escapeHtml((err && err.message) || err) + '</small><br><small>Check your internet connection and tap Retry.</small>', true);
+                else msg('Football data could not be loaded.<br><small>' + escapeHtml((err && err.message) || err) + '</small><br><small>Check your internet connection and tap Retry. (Free servers can be busy: wait a minute and retry.)</small>', true);
             }
         }
 
@@ -8424,7 +8444,7 @@
 
         // ---- Check for updates: silently refreshes caches & service worker, then shows Updated ----
         // Keep APP_BUILD equal to the version number in CACHE_NAME inside sw.js
-        const APP_BUILD = 'v112';
+        const APP_BUILD = 'v114';
         function buildNum(v) { return parseInt(String(v || '').replace(/\D/g, ''), 10) || 0; }
         (function () { const el = document.getElementById('appVersionLabel'); if (el) el.textContent = APP_BUILD; })();
 

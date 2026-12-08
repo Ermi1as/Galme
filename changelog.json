@@ -1,4 +1,10 @@
 {
+  "v114": [
+    "Football: every match now shows its kickoff time (local time), plus weekday and date. Shows Time TBA when the source has no time."
+  ],
+  "v113": [
+    "Football fixed for the Ethiopian Premier League (and all leagues): uses TheSportsDB free key, no more ESPN error for Ethiopia. Every match now shows its weekday and date with the kickoff time."
+  ],
   "v112": [
     "Football: removed the optional server box. Schedule now loads straight from free public sources (ESPN and TheSportsDB) with latest and upcoming matches and kickoff times in your local time."
   ],
