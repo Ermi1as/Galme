@@ -7378,7 +7378,7 @@
             return { t: Date.parse(e.date), home: (h.team && h.team.displayName) || '', away: (a.team && a.team.displayName) || '', hl: (h.team && h.team.logo) || '', al: (a.team && a.team.logo) || '', hs: h.score, as: a.score, state: st.state || 'pre', detail: st.shortDetail || st.description || '', clock: (e.status && e.status.displayClock) || '' };
         }
         function evSchedule(lg) {
-            const from = isoAdd(todayIso(), -8), to = isoAdd(todayIso(), 14);
+            const from = isoAdd(todayIso(), -7), to = isoAdd(todayIso(), 21); // last week + next 3 weeks
             const ymd = s => s.replace(/-/g, '');
             const espn = async (a, b) => {
                 const d = await evGetJson(`${EV_ESPN}site/v2/sports/soccer/${lg[1]}/scoreboard?dates=${ymd(a)}-${ymd(b)}&limit=300`, 7000);
@@ -7392,19 +7392,17 @@
                 try { return evWindow(await espn(isoAdd(todayIso(), -30), isoAdd(todayIso(), 75)), from, to); } catch (_) { return evWindow(list, from, to); }
             }]);
             P.push(['TheSportsDB', async () => {
-                // "latest results" + "next games" for the league; each includes kickoff time (UTC)
-                const [nx, pv] = await Promise.all([
-                    evSdbGet(`eventsnextleague.php?id=${lg[2]}`).catch(() => null),
-                    evSdbGet(`eventspastleague.php?id=${lg[2]}`).catch(() => null)
+                // next games + latest results + full season, merged, so at least 2 weeks of fixtures show
+                const ok = r => r.status === 'fulfilled' && r.value ? r.value.events || [] : [];
+                const seasons = evSdbSeasons().slice(0, 2);
+                const rs = await Promise.allSettled([
+                    evSdbGet(`eventsnextleague.php?id=${lg[2]}`),
+                    evSdbGet(`eventspastleague.php?id=${lg[2]}`),
+                    evSdbGet(`eventsseason.php?id=${lg[2]}&s=${seasons[0]}`),
+                    evSdbGet(`eventsseason.php?id=${lg[2]}&s=${seasons[1]}`)
                 ]);
-                const all = [].concat((nx && nx.events) || [], (pv && pv.events) || []).map(evSdbMap);
-                if (all.length) return evWindow(all, from, to);
-                for (const se of evSdbSeasons()) {
-                    const d = await evSdbGet(`eventsseason.php?id=${lg[2]}&s=${se}`);
-                    const l = ((d && d.events) || []).map(evSdbMap);
-                    if (l.length) return evWindow(l, from, to);
-                }
-                return [];
+                if (rs.every(r => r.status === 'rejected')) throw rs[0].reason;
+                return evWindow(rs.flatMap(r => ok(r)).map(evSdbMap), from, to);
             }]);
             if (EV_OF_CODE[lg[1]]) P.push(['GitHub', async () => evWindow((await evOpenFootball(lg[1])).map(evOfMap), from, to)]);
             return evTry('galmee_fx5_' + lg[1], () => evRace(P));
@@ -8444,7 +8442,7 @@
 
         // ---- Check for updates: silently refreshes caches & service worker, then shows Updated ----
         // Keep APP_BUILD equal to the version number in CACHE_NAME inside sw.js
-        const APP_BUILD = 'v115';
+        const APP_BUILD = 'v116';
         function buildNum(v) { return parseInt(String(v || '').replace(/\D/g, ''), 10) || 0; }
         (function () { const el = document.getElementById('appVersionLabel'); if (el) el.textContent = APP_BUILD; })();
 
