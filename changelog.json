@@ -1,4 +1,7 @@
 {
+  "v124": [
+    "Football: kickoff times and dates are now taken from ESPN (exact times) instead of placeholder times from other sources. Matches that only have a guessed time show TBA."
+  ],
   "v123": [
     "Football: schedule shows only the next three months of matches (past games removed). Missing team logos are now filled in for every match and in the standings."
   ],

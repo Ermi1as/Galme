@@ -7401,7 +7401,7 @@
             const c = (e.competitions || [])[0] || {}, cp = c.competitors || [];
             const h = cp.find(x => x.homeAway === 'home') || cp[0] || {}, a = cp.find(x => x.homeAway === 'away') || cp[1] || {};
             const st = (e.status && e.status.type) || {};
-            return { t: Date.parse(e.date), home: (h.team && h.team.displayName) || '', away: (a.team && a.team.displayName) || '', hl: (h.team && h.team.logo) || '', al: (a.team && a.team.logo) || '', hs: h.score, as: a.score, state: st.state || 'pre', detail: st.shortDetail || st.description || '', clock: (e.status && e.status.displayClock) || '' };
+            return { t: Date.parse(e.date), home: (h.team && h.team.displayName) || '', away: (a.team && a.team.displayName) || '', hl: (h.team && h.team.logo) || '', al: (a.team && a.team.logo) || '', hs: h.score, as: a.score, state: st.state || 'pre', detail: st.shortDetail || st.description || '', clock: (e.status && e.status.displayClock) || '', rel: true };
         }
         // ---- merging several sources so every match gets a time and logos ----
         const EV_STOP = new Set(['fc', 'afc', 'cf', 'ud', 'sc', 'ssc', 'us', 'ac', 'as', 'calcio', 'club', 'cd', 'rcd', 'rc', 'sd', 'sv', 'vfb', 'vfl', 'tsg', 'fsv', 'bsc', 'the', 'and', 'united', 'city', 'town', 'albion', 'rovers', 'county', 'wanderers', 'hotspur']);
@@ -7411,6 +7411,8 @@
             return t.length ? t : w;
         }
         function evSameTeam(a, b) {
+            const U = /united|utd/i, C = /city/i;
+            if ((U.test(a) && C.test(b) && !U.test(b)) || (C.test(a) && U.test(b) && !C.test(b))) return false; // Manchester City vs Manchester United
             const A = evTokens(a), B = evTokens(b);
             return A.some(x => B.some(y => x === y || (Math.min(x.length, y.length) >= 3 && (x.startsWith(y) || y.startsWith(x)))));
         }
@@ -7418,16 +7420,21 @@
             const out = [];
             lists.forEach(list => (list || []).forEach(m => {
                 if (!m || !m.home || !m.away || !Number.isFinite(m.t)) return;
-                const f = out.find(x => Math.abs(x.t - m.t) <= 30 * 36e5 && evSameTeam(x.home, m.home) && evSameTeam(x.away, m.away));
+                // the same pairing (home v away) happens once per league season, so a 10-day window also catches wrong-dated placeholders
+                const f = out.find(x => Math.abs(x.t - m.t) <= 10 * 864e5 && evSameTeam(x.home, m.home) && evSameTeam(x.away, m.away));
                 if (!f) { out.push(Object.assign({}, m)); return; }
-                if (f.noTime && !m.noTime) { f.t = m.t; f.noTime = false; }
+                if (m.rel && !f.rel) { // trusted source (exact kickoff): take its date, time and score
+                    f.t = m.t; f.noTime = false; f.rel = true; f.state = m.state; f.hs = m.hs; f.as = m.as; f.detail = m.detail; f.clock = m.clock; f.home = m.home; f.away = m.away;
+                } else if (f.noTime && !m.noTime && !f.rel) { f.t = m.t; f.noTime = false; }
                 if (!f.hl && m.hl) f.hl = m.hl;
                 if (!f.al && m.al) f.al = m.al;
             }));
+            // when a trusted source is present, times from the others are only guesses (default kickoff): show them as TBA
+            if (out.some(x => x.rel)) out.forEach(x => { if (!x.rel && x.state !== 'post') x.noTime = true; });
             return out;
         }
         // Run every source at once and merge them. Waits at most 3 s for the rest once one has data (8 s overall).
-        function evGather(providers) {
+        function evGather(providers, hardMs, softMs) {
             return new Promise((resolve, reject) => {
                 const res = new Array(providers.length).fill(null);
                 let done = 0, finished = false, soft = null;
@@ -7438,13 +7445,13 @@
                     evFbNotes = res.map((x, i) => x ? (x.e ? `${x.label}: ${x.e.message || x.e}` : `${x.label}: no data`) : `${providers[i][0]}: no answer`).join(' | ');
                     if (res.some(x => x && !x.e)) resolve([]); else reject(new Error(evFbNotes));
                 };
-                const hard = setTimeout(finish, 8000);
+                const hard = setTimeout(finish, hardMs || 8000);
                 providers.forEach(([label, fn], i) => {
                     let p; try { p = Promise.resolve(fn()); } catch (e) { p = Promise.reject(e); }
                     p.then(r => { res[i] = { label, r }; }, e => { res[i] = { label, e }; }).then(() => {
                         done++;
                         if (done === providers.length) return finish();
-                        if (!soft && res.some(x => x && x.r && x.r.length)) soft = setTimeout(finish, 3000);
+                        if (!soft && res.some(x => x && x.r && x.r.length)) soft = setTimeout(finish, softMs || 3000);
                     });
                 });
             });
@@ -7488,12 +7495,13 @@
             };
             const P = [];
             if (!EV_NO_ESPN[lg[1]]) P.push(['ESPN', async () => {
-                // ask in ~4-week chunks at once (long ranges are often cut short), then merge
-                const chunks = []; let a = from;
-                while (a <= to) { let b = isoAdd(a, 27); if (b > to) b = to; chunks.push([a, b]); a = isoAdd(b, 1); }
-                const rs = await Promise.allSettled(chunks.map(c => espn(c[0], c[1])));
-                if (rs.every(r => r.status === 'rejected')) throw rs[0].reason;
-                return rs.flatMap(r => r.status === 'fulfilled' ? r.value : []);
+                // ESPN is the source with exact kickoff times. Range requests come back incomplete, so ask day by day (10 at a time).
+                const days = []; for (let d = from; d <= to; d = isoAdd(d, 1)) days.push(d);
+                const out = []; let ok = 0, idx = 0, lastErr;
+                const worker = async () => { while (idx < days.length) { const d = days[idx++]; try { out.push(...await espn(d, d)); ok++; } catch (e) { lastErr = e; } } };
+                await Promise.all(Array.from({ length: 10 }, worker));
+                if (!ok) throw lastErr || new Error('ESPN unreachable');
+                return out;
             }]);
             if (lg[1] === 'ger.1') P.push(['OpenLigaDB', async () => {
                 // free German football API: exact UTC kickoff times and club logos
@@ -7502,7 +7510,7 @@
                 return (Array.isArray(d) ? d : []).map(x => {
                     const fin = !!x.matchIsFinished, rs = x.matchResults || [], r = rs.find(q => q.resultTypeID === 2) || rs[rs.length - 1];
                     let ts = x.matchDateTimeUTC; if (ts && !/(Z|[+-]\d\d:?\d\d)$/i.test(ts)) ts += 'Z';
-                    return { t: Date.parse(ts), home: x.team1 && x.team1.teamName, away: x.team2 && x.team2.teamName, hl: (x.team1 && x.team1.teamIconUrl) || '', al: (x.team2 && x.team2.teamIconUrl) || '', hs: fin && r ? String(r.pointsTeam1) : '', as: fin && r ? String(r.pointsTeam2) : '', state: fin ? 'post' : 'pre', detail: '', clock: '', noTime: false };
+                    return { t: Date.parse(ts), home: x.team1 && x.team1.teamName, away: x.team2 && x.team2.teamName, hl: (x.team1 && x.team1.teamIconUrl) || '', al: (x.team2 && x.team2.teamIconUrl) || '', hs: fin && r ? String(r.pointsTeam1) : '', as: fin && r ? String(r.pointsTeam2) : '', state: fin ? 'post' : 'pre', detail: '', clock: '', noTime: false, rel: true };
                 }).filter(m => m.home && m.away && Number.isFinite(m.t));
             }]);
             P.push(['TheSportsDB', async () => {
@@ -7519,7 +7527,7 @@
                 return rs.flatMap(r => ok(r)).map(evSdbMap);
             }]);
             if (EV_OF_CODE[lg[1]]) P.push(['GitHub', async () => (await evOpenFootball(lg[1])).map(x => evOfMap(x, EV_OF_TZ[lg[1]]))]);
-            return evTry('galmee_fx9_' + lg[1], async () => evFillLogos(lg, evWindow(await evGather(P), from, to), 'hl', 'al'));
+            return evTry('galmee_fx10_' + lg[1], async () => evFillLogos(lg, evWindow(await evGather(P, 25000, 18000), from, to), 'hl', 'al'));
         }
         function evStandings(lg) {
             const P = [];
@@ -7625,7 +7633,7 @@
             const draw = (d, n) => (tab === 'standings' ? evDrawStandings : evDrawSchedule)(body, d, n);
             // show the last saved copy instantly, then refresh in the background
             let cached = null;
-            try { const c = JSON.parse(localStorage.getItem((tab === 'standings' ? 'galmee_st5_' : 'galmee_fx9_') + lg[1]) || 'null'); if (c && c.data && c.data.length) cached = c.data; } catch (_) {}
+            try { const c = JSON.parse(localStorage.getItem((tab === 'standings' ? 'galmee_st5_' : 'galmee_fx10_') + lg[1]) || 'null'); if (c && c.data && c.data.length) cached = c.data; } catch (_) {}
             if (cached) draw(cached, 'Updating…');
             try {
                 const r = await (tab === 'standings' ? evStandings(lg) : evSchedule(lg));
@@ -8562,7 +8570,7 @@
 
         // ---- Check for updates: silently refreshes caches & service worker, then shows Updated ----
         // Keep APP_BUILD equal to the version number in CACHE_NAME inside sw.js
-        const APP_BUILD = 'v123';
+        const APP_BUILD = 'v124';
         function buildNum(v) { return parseInt(String(v || '').replace(/\D/g, ''), 10) || 0; }
         (function () { const el = document.getElementById('appVersionLabel'); if (el) el.textContent = APP_BUILD; })();
 
