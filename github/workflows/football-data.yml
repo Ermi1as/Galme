@@ -1,0 +1,30 @@
+name: Football data
+
+on:
+  schedule:
+    - cron: '*/15 * * * *'
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+
+concurrency:
+  group: football-data
+  cancel-in-progress: true
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Download football data
+        run: python scripts/fetch_football.py
+      - name: Commit changes
+        run: |
+          git config user.name "football-bot"
+          git config user.email "football-bot@users.noreply.github.com"
+          git add data/football
+          if git diff --cached --quiet; then echo "no changes"; else git commit -m "football data $(date -u +%FT%TZ)" && git pull --rebase -q && git push; fi
