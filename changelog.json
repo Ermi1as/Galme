@@ -1,4 +1,7 @@
 {
+  "v123": [
+    "Football: schedule shows only the next three months of matches (past games removed). Missing team logos are now filled in for every match and in the standings."
+  ],
   "v122": [
     "Football: each league now shows its own logo. Schedule lists the last two weeks (with final scores) and the next three months of fixtures, with a 'Jump to upcoming' button."
   ],
