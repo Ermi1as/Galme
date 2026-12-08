@@ -7484,13 +7484,13 @@
                 html += `<div class="fx-day${iso === today ? ' today' : ''}">${EV_DAYS[isoWeekday(iso)]}, ${escapeHtml(dTxt)}${iso === today ? ' &middot; Today' : ''}</div>`;
                 groups[iso].forEach(m => {
                     let mid;
-                    const tm = m.noTime ? 'Time TBA' : new Date(m.t).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+                    const tm = m.noTime ? 'TBA' : new Date(m.t).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
                     const dl = `<small class="fx-dt">${escapeHtml(evDateLbl(iso))}</small>`;
-                    const tl = `<small class="fx-dt fx-tm">${escapeHtml(tm)}</small>`;
-                    if (m.state === 'pre') mid = (m.noTime ? 'vs' : escapeHtml(tm)) + dl + (m.noTime ? tl : '');
-                    else if (m.state === 'in') mid = `${escapeHtml(m.hs)} - ${escapeHtml(m.as)}<small class="live">${escapeHtml(m.clock || 'LIVE')}</small>${dl}${tl}`;
-                    else if (m.hs === '' || m.hs === undefined || m.hs === null) mid = escapeHtml(m.detail || '-') + dl + tl;
-                    else mid = `${escapeHtml(m.hs)} - ${escapeHtml(m.as)}<small>FT</small>${dl}${tl}`;
+                    const hasScore = !(m.hs === '' || m.hs === undefined || m.hs === null);
+                    // same layout for every match: time on top, weekday + date under it
+                    if (m.state === 'pre' || (!hasScore && m.state !== 'in')) mid = escapeHtml(tm) + dl;
+                    else if (m.state === 'in') mid = `${escapeHtml(m.hs)} - ${escapeHtml(m.as)}<small class="live">${escapeHtml(m.clock || 'LIVE')} &middot; ${escapeHtml(tm)}</small>${dl}`;
+                    else mid = `${escapeHtml(m.hs)} - ${escapeHtml(m.as)}<small>FT &middot; ${escapeHtml(tm)}</small>${dl}`;
                     html += `<div class="fx-row"><span class="fx-h">${escapeHtml(m.home)}</span>${evTeamImg(m.hl)}<span class="fx-s">${mid}</span>${evTeamImg(m.al)}<span class="fx-a">${escapeHtml(m.away)}</span></div>`;
                 });
             });
@@ -8444,7 +8444,7 @@
 
         // ---- Check for updates: silently refreshes caches & service worker, then shows Updated ----
         // Keep APP_BUILD equal to the version number in CACHE_NAME inside sw.js
-        const APP_BUILD = 'v114';
+        const APP_BUILD = 'v115';
         function buildNum(v) { return parseInt(String(v || '').replace(/\D/g, ''), 10) || 0; }
         (function () { const el = document.getElementById('appVersionLabel'); if (el) el.textContent = APP_BUILD; })();
 

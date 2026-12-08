@@ -1,4 +1,7 @@
 {
+  "v115": [
+    "Football: each match shows the kickoff time on top with the weekday and date underneath (e.g. 3:30 PM / Fri ጥር 2)."
+  ],
   "v114": [
     "Football: every match now shows its kickoff time (local time), plus weekday and date. Shows Time TBA when the source has no time."
   ],
