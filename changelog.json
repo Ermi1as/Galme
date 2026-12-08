@@ -1,4 +1,7 @@
 {
+  "v112": [
+    "Football: removed the optional server box. Schedule now loads straight from free public sources (ESPN and TheSportsDB) with latest and upcoming matches and kickoff times in your local time."
+  ],
   "v111": [
     "Football now loads fast and stays stable: shows saved data instantly, races several sources (your own server, ESPN, TheSportsDB, GitHub open data) and falls back automatically.",
     "Optional football server setting (Events > Football) for the most reliable data."
