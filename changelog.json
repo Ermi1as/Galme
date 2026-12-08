@@ -1,4 +1,10 @@
 {
+  "v119": [
+    "Holiday on Dec 8 renamed to የኅብረ-ብሔራዊት ኢትዮጵያ ቀን."
+  ],
+  "v118": [
+    "Football: kickoff times now show for every match. Sources are merged so a match missing its time or logo gets it from another source; added the Bundesliga open API and league-time-zone conversion for GitHub data."
+  ],
   "v117": [
     "Football schedule now shows only live and upcoming matches (soonest first), no finished games."
   ],

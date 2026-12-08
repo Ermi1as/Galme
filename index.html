@@ -6955,7 +6955,7 @@
                 { iso: fx(5, 28), en: 'Downfall of the Derg', am: 'ደርግ የወደቀበት ቀን', k: 'n' },
                 { iso: ethToIso(gy - 7, 1, 1), en: 'Ethiopian New Year (Enkutatash)', am: 'እንቁጣጣሽ', k: 'y' },
                 { iso: ethToIso(gy - 7, 1, 17), en: 'Finding of the True Cross (Meskel)', am: 'መስቀል', k: 'c' },
-                { iso: fx(12, 8), en: "Nations, Nationalities, and Peoples' Day", am: 'የብሔሮች ብሔረሰቦችና ሕዝቦች ቀን', k: 'n' }
+                { iso: fx(12, 8), en: 'የኅብረ-ብሔራዊት ኢትዮጵያ ቀን', am: '', k: 'n' }
             ].concat(evIslamic(gy));
             L.sort((a, b) => a.iso < b.iso ? -1 : 1);
             evHolCache[gy] = L;
@@ -7366,16 +7366,83 @@
             throw last;
         }
         function evOfName(t) { const n = (t && t.name) || t || ''; return String(n).replace(/^AFC /, '').replace(/ (AFC|FC)$/, ''); }
-        function evOfMap(m) {
-            const ft = m.score && m.score.ft, done = Array.isArray(ft) && ft.length === 2;
-            return { t: Date.parse(m.date + 'T12:00:00'), home: evOfName(m.team1), away: evOfName(m.team2), hl: '', al: '', hs: done ? String(ft[0]) : '', as: done ? String(ft[1]) : '', state: done ? 'post' : 'pre', detail: '', clock: '', noTime: true };
+        const EV_OF_TZ = { 'eng.1': 'Europe/London', 'ger.1': 'Europe/Berlin', 'esp.1': 'Europe/Madrid', 'ita.1': 'Europe/Rome' };
+        // wall-clock time in an IANA zone -> UTC milliseconds
+        function evZonedMs(dateStr, hh, mm, zone) {
+            const [y, mo, d] = dateStr.split('-').map(Number);
+            const wall = Date.UTC(y, mo - 1, d, hh, mm);
+            const fmt = new Intl.DateTimeFormat('en-US', { timeZone: zone, hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', second: 'numeric' });
+            const off = ts => { const p = {}; fmt.formatToParts(new Date(ts)).forEach(x => { p[x.type] = x.value; }); return Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour % 24, +p.minute, +p.second) - ts; };
+            const t1 = wall - off(wall);
+            return wall - off(t1);
         }
-
+        function evOfMap(m, zone) {
+            const ft = m.score && m.score.ft, done = Array.isArray(ft) && ft.length === 2;
+            let t = Date.parse(m.date + 'T12:00:00'), noTime = true;
+            const tm = m.time && String(m.time).match(/^(\d{1,2}):(\d{2})(?:\s*UTC\s*([+-])(\d{1,2})(?::?(\d{2}))?)?/);
+            if (tm) {
+                const hh = +tm[1], mi = +tm[2];
+                try {
+                    if (tm[3]) { const [y, mo, d] = m.date.split('-').map(Number); t = Date.UTC(y, mo - 1, d, hh, mi) - (tm[3] === '-' ? -1 : 1) * ((+tm[4]) * 60 + (+tm[5] || 0)) * 60000; }
+                    else if (typeof zone === 'string') t = evZonedMs(m.date, hh, mi, zone);
+                    else t = Date.parse(`${m.date}T${String(hh).padStart(2, '0')}:${tm[2]}:00`);
+                    noTime = !Number.isFinite(t);
+                    if (noTime) t = Date.parse(m.date + 'T12:00:00');
+                } catch (_) { noTime = true; }
+            }
+            return { t, home: evOfName(m.team1), away: evOfName(m.team2), hl: '', al: '', hs: done ? String(ft[0]) : '', as: done ? String(ft[1]) : '', state: done ? 'post' : 'pre', detail: '', clock: '', noTime };
+        }
         function evEspnMap(e) {
             const c = (e.competitions || [])[0] || {}, cp = c.competitors || [];
             const h = cp.find(x => x.homeAway === 'home') || cp[0] || {}, a = cp.find(x => x.homeAway === 'away') || cp[1] || {};
             const st = (e.status && e.status.type) || {};
             return { t: Date.parse(e.date), home: (h.team && h.team.displayName) || '', away: (a.team && a.team.displayName) || '', hl: (h.team && h.team.logo) || '', al: (a.team && a.team.logo) || '', hs: h.score, as: a.score, state: st.state || 'pre', detail: st.shortDetail || st.description || '', clock: (e.status && e.status.displayClock) || '' };
+        }
+        // ---- merging several sources so every match gets a time and logos ----
+        const EV_STOP = new Set(['fc', 'afc', 'cf', 'ud', 'sc', 'ssc', 'us', 'ac', 'as', 'calcio', 'club', 'cd', 'rcd', 'rc', 'sd', 'sv', 'vfb', 'vfl', 'tsg', 'fsv', 'bsc', 'the', 'and', 'united', 'city', 'town', 'albion', 'rovers', 'county', 'wanderers', 'hotspur']);
+        function evTokens(n) {
+            const w = String(n || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim().split(' ').filter(Boolean);
+            const t = w.filter(x => x.length >= 3 && !EV_STOP.has(x));
+            return t.length ? t : w;
+        }
+        function evSameTeam(a, b) {
+            const A = evTokens(a), B = evTokens(b);
+            return A.some(x => B.some(y => x === y || (Math.min(x.length, y.length) >= 3 && (x.startsWith(y) || y.startsWith(x)))));
+        }
+        function evMergeMatches(lists) {
+            const out = [];
+            lists.forEach(list => (list || []).forEach(m => {
+                if (!m || !m.home || !m.away || !Number.isFinite(m.t)) return;
+                const f = out.find(x => Math.abs(x.t - m.t) <= 30 * 36e5 && evSameTeam(x.home, m.home) && evSameTeam(x.away, m.away));
+                if (!f) { out.push(Object.assign({}, m)); return; }
+                if (f.noTime && !m.noTime) { f.t = m.t; f.noTime = false; }
+                if (!f.hl && m.hl) f.hl = m.hl;
+                if (!f.al && m.al) f.al = m.al;
+            }));
+            return out;
+        }
+        // Run every source at once and merge them. Waits at most 3 s for the rest once one has data (8 s overall).
+        function evGather(providers) {
+            return new Promise((resolve, reject) => {
+                const res = new Array(providers.length).fill(null);
+                let done = 0, finished = false, soft = null;
+                const finish = () => {
+                    if (finished) return; finished = true; clearTimeout(soft); clearTimeout(hard);
+                    const lists = res.map(x => x && x.r).filter(l => l && l.length);
+                    if (lists.length) { evFbNotes = ''; return resolve(evMergeMatches(lists)); }
+                    evFbNotes = res.map((x, i) => x ? (x.e ? `${x.label}: ${x.e.message || x.e}` : `${x.label}: no data`) : `${providers[i][0]}: no answer`).join(' | ');
+                    if (res.some(x => x && !x.e)) resolve([]); else reject(new Error(evFbNotes));
+                };
+                const hard = setTimeout(finish, 8000);
+                providers.forEach(([label, fn], i) => {
+                    let p; try { p = Promise.resolve(fn()); } catch (e) { p = Promise.reject(e); }
+                    p.then(r => { res[i] = { label, r }; }, e => { res[i] = { label, e }; }).then(() => {
+                        done++;
+                        if (done === providers.length) return finish();
+                        if (!soft && res.some(x => x && x.r && x.r.length)) soft = setTimeout(finish, 3000);
+                    });
+                });
+            });
         }
         function evSchedule(lg) {
             const from = isoAdd(todayIso(), -1), to = isoAdd(todayIso(), 21); // upcoming matches, next 3 weeks
@@ -7386,13 +7453,30 @@
             };
             const P = [];
             if (!EV_NO_ESPN[lg[1]]) P.push(['ESPN', async () => {
-                const list = await espn(from, to);
-                if (list.some(evUpcoming)) return evWindow(list, from, to);
-                // league break: look further ahead and behind so there is always something to show
-                try { return evWindow(await espn(isoAdd(todayIso(), -1), isoAdd(todayIso(), 90)), from, to); } catch (_) { return evWindow(list, from, to); }
+                let list = await espn(from, to);
+                if (list.filter(evUpcoming).length < 6) { // few fixtures loaded: look further ahead
+                    try { const w = await espn(from, isoAdd(todayIso(), 60)); if (w.length > list.length) list = w; } catch (_) {}
+                }
+                if (list.filter(evUpcoming).length < 6) { // range request returned little: ask day by day
+                    const days = Array.from({ length: 21 }, (_, i) => isoAdd(todayIso(), i));
+                    const rs = await Promise.allSettled(days.map(d => espn(d, d)));
+                    const more = rs.flatMap(r => r.status === 'fulfilled' ? r.value : []);
+                    if (more.length) list = list.concat(more);
+                }
+                return list;
+            }]);
+            if (lg[1] === 'ger.1') P.push(['OpenLigaDB', async () => {
+                // free German football API: exact UTC kickoff times and club logos
+                const d0 = new Date(), start = d0.getMonth() >= 6 ? d0.getFullYear() : d0.getFullYear() - 1;
+                const d = await evGetJson(`https://api.openligadb.de/getmatchdata/bl1/${start}`, 8000);
+                return (Array.isArray(d) ? d : []).map(x => {
+                    const fin = !!x.matchIsFinished, rs = x.matchResults || [], r = rs.find(q => q.resultTypeID === 2) || rs[rs.length - 1];
+                    let ts = x.matchDateTimeUTC; if (ts && !/(Z|[+-]\d\d:?\d\d)$/i.test(ts)) ts += 'Z';
+                    return { t: Date.parse(ts), home: x.team1 && x.team1.teamName, away: x.team2 && x.team2.teamName, hl: (x.team1 && x.team1.teamIconUrl) || '', al: (x.team2 && x.team2.teamIconUrl) || '', hs: fin && r ? String(r.pointsTeam1) : '', as: fin && r ? String(r.pointsTeam2) : '', state: fin ? 'post' : 'pre', detail: '', clock: '', noTime: false };
+                }).filter(m => m.home && m.away && Number.isFinite(m.t));
             }]);
             P.push(['TheSportsDB', async () => {
-                // next games + latest results + full season, merged, so at least 2 weeks of fixtures show
+                // next games + latest results + full season, merged
                 const ok = r => r.status === 'fulfilled' && r.value ? r.value.events || [] : [];
                 const seasons = evSdbSeasons().slice(0, 2);
                 const rs = await Promise.allSettled([
@@ -7402,10 +7486,10 @@
                     evSdbGet(`eventsseason.php?id=${lg[2]}&s=${seasons[1]}`)
                 ]);
                 if (rs.every(r => r.status === 'rejected')) throw rs[0].reason;
-                return evWindow(rs.flatMap(r => ok(r)).map(evSdbMap), from, to);
+                return rs.flatMap(r => ok(r)).map(evSdbMap);
             }]);
-            if (EV_OF_CODE[lg[1]]) P.push(['GitHub', async () => evWindow((await evOpenFootball(lg[1])).map(evOfMap), from, to)]);
-            return evTry('galmee_fx6_' + lg[1], () => evRace(P));
+            if (EV_OF_CODE[lg[1]]) P.push(['GitHub', async () => (await evOpenFootball(lg[1])).map(x => evOfMap(x, EV_OF_TZ[lg[1]]))]);
+            return evTry('galmee_fx7_' + lg[1], async () => evWindow(await evGather(P), from, to));
         }
         function evStandings(lg) {
             const P = [];
@@ -7430,7 +7514,7 @@
             }]);
             if (EV_OF_CODE[lg[1]]) P.push(['GitHub', async () => {
                 const T = {};
-                (await evOpenFootball(lg[1])).map(evOfMap).forEach(m => {
+                (await evOpenFootball(lg[1])).map(x => evOfMap(x)).forEach(m => {
                     if (m.state !== 'post') return;
                     [[m.home, +m.hs, +m.as], [m.away, +m.as, +m.hs]].forEach(([n, gf, ga]) => {
                         const r = T[n] || (T[n] = { team: n, logo: '', p: 0, w: 0, d: 0, l: 0, gf: 0, ga: 0, pts: 0 });
@@ -7506,7 +7590,7 @@
             const draw = (d, n) => (tab === 'standings' ? evDrawStandings : evDrawSchedule)(body, d, n);
             // show the last saved copy instantly, then refresh in the background
             let cached = null;
-            try { const c = JSON.parse(localStorage.getItem((tab === 'standings' ? 'galmee_st4_' : 'galmee_fx6_') + lg[1]) || 'null'); if (c && c.data && c.data.length) cached = c.data; } catch (_) {}
+            try { const c = JSON.parse(localStorage.getItem((tab === 'standings' ? 'galmee_st4_' : 'galmee_fx7_') + lg[1]) || 'null'); if (c && c.data && c.data.length) cached = c.data; } catch (_) {}
             if (cached) draw(cached, 'Updating…');
             try {
                 const r = await (tab === 'standings' ? evStandings(lg) : evSchedule(lg));
@@ -8443,7 +8527,7 @@
 
         // ---- Check for updates: silently refreshes caches & service worker, then shows Updated ----
         // Keep APP_BUILD equal to the version number in CACHE_NAME inside sw.js
-        const APP_BUILD = 'v117';
+        const APP_BUILD = 'v119';
         function buildNum(v) { return parseInt(String(v || '').replace(/\D/g, ''), 10) || 0; }
         (function () { const el = document.getElementById('appVersionLabel'); if (el) el.textContent = APP_BUILD; })();
 
