@@ -1,4 +1,7 @@
 {
+  "v126": [
+    "Football: real data now comes from a GitHub Action that refreshes every 15 minutes (fixtures with exact kickoff times, standings, team logos for every league incl. the Ethiopian Premier League). Restored the service worker so updates install properly."
+  ],
   "v125": [
     "Football: logos for every team (ESPN team logos + league team lists), more Ethiopian Premier League fixtures (upcoming rounds), live matches refresh every minute, and the data sources used are shown above the schedule."
   ],

@@ -7281,11 +7281,11 @@
         var evFbNotes = '', evFbSrc = '';
         const evEspnLogo = t => t ? (t.logo || (t.logos && t.logos[0] && t.logos[0].href) || (t.id ? `https://a.espncdn.com/i/teamlogos/soccer/500/${t.id}.png` : '')) : '';
 
-        async function evGetJson(url, ms) {
+        async function evFetchJson(url, ms) {
             const ctl = new AbortController();
             const timer = setTimeout(() => ctl.abort(), ms || 8000);
             try {
-                const res = await fetch(url, { signal: ctl.signal });
+                const res = await fetch(url, { signal: ctl.signal, cache: /^https?:/i.test(url) ? 'default' : 'no-store' });
                 if (!res.ok) throw new Error('HTTP ' + res.status);
                 return await res.json();
             } catch (e) {
@@ -7293,6 +7293,27 @@
                 throw e;
             } finally { clearTimeout(timer); }
         }
+        // direct first; if the phone/network blocks the site, retry through public CORS relays
+        const EV_PROXIES = [u => 'https://corsproxy.io/?url=' + encodeURIComponent(u), u => 'https://api.allorigins.win/raw?url=' + encodeURIComponent(u)];
+        async function evGetJson(url, ms, noProxy) {
+            try { return await evFetchJson(url, ms); } catch (e) {
+                if (noProxy || !/^https?:/i.test(url) || /^HTTP 4/.test((e && e.message) || '')) throw e;
+                let last = e;
+                for (const mk of EV_PROXIES) { try { return await evFetchJson(mk(url), ms); } catch (e2) { last = e2; } }
+                throw last;
+            }
+        }
+        // data files written every 15 minutes by the GitHub Action (scripts/fetch_football.py): same site, no CORS or blocking problems
+        const evSvMemo = {};
+        async function evServer(lg) {
+            const m = evSvMemo[lg[1]];
+            if (m && Date.now() - m.at < 45000) return m.d;
+            const d = await evFetchJson(`./data/football/${lg[1]}.json?_=${Math.floor(Date.now() / 60000)}`, 7000);
+            if (!d || !d.generated) throw new Error('no server data yet');
+            evSvMemo[lg[1]] = { at: Date.now(), d };
+            return d;
+        }
+        const evAgo2 = ms => { const m = Math.round((Date.now() - ms) / 60000); return m < 60 ? m + ' min ago' : Math.round(m / 60) + ' h ago'; };
         // Save fresh data for next time; if the network fails, hand back the last saved copy
         async function evTry(key, fn) {
             try {
@@ -7461,11 +7482,11 @@
         // ---- team logos: one lookup per league (TheSportsDB), used to fill any logo a schedule source left out ----
         function evNorm(n) { return String(n || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, ' ').replace(/\b(fc|afc|cf|sc|fsv|tsg|vfb|vfl|sv|1)\b/g, ' ').replace(/\s+/g, ' ').trim(); }
         async function evTeamLogos(lg) {
-            const key = 'galmee_logos2_' + lg[1];
+            const key = 'galmee_logos3_' + lg[1];
             try { const c = JSON.parse(localStorage.getItem(key) || 'null'); if (c && c.data && c.data.length && Date.now() - c.t < 7 * 864e5) return c.data; } catch (_) {}
             const data = [];
             const add = (names, url) => { const n = names.map(evNorm).filter(Boolean); if (url && n.length) data.push({ names: Array.from(new Set(n)), url }); };
-            const jobs = [];
+            const jobs = [evServer(lg).then(d => (d.logos || []).forEach(x => data.push(x)))];
             if (!EV_NO_ESPN[lg[1]]) jobs.push(evGetJson(`${EV_ESPN}site/v2/sports/soccer/${lg[1]}/teams?limit=200`, 8000).then(d => {
                 (((d && d.sports && d.sports[0] && d.sports[0].leagues && d.sports[0].leagues[0] && d.sports[0].leagues[0].teams) || [])).forEach(x => { const t = x.team || x; add([t.displayName, t.shortDisplayName, t.name, t.location], evEspnLogo(t)); });
             }));
@@ -7503,7 +7524,7 @@
             const from = todayIso(), to = isoAdd(todayIso(), EV_AHEAD_DAYS); // upcoming matches, next 3 months
             const ymd = x => x.replace(/-/g, '');
             const espn = async (a, b) => {
-                const d = await evGetJson(`${EV_ESPN}site/v2/sports/soccer/${lg[1]}/scoreboard?dates=${ymd(a)}-${ymd(b)}&limit=300`, 7000);
+                const d = await evGetJson(`${EV_ESPN}site/v2/sports/soccer/${lg[1]}/scoreboard?dates=${ymd(a)}-${ymd(b)}&limit=300`, 7000, true);
                 return ((d && d.events) || []).map(evEspnMap).filter(m => m.home && m.away && Number.isFinite(m.t));
             };
             const P = [];
@@ -7550,7 +7571,16 @@
                 return events.map(evSdbMap);
             }]);
             if (EV_OF_CODE[lg[1]]) P.push(['GitHub', async () => (await evOpenFootball(lg[1])).map(x => evOfMap(x, EV_OF_TZ[lg[1]]))]);
-            return evTry('galmee_fx11_' + lg[1], async () => evFillLogos(lg, evWindow(await evGather(P, 25000, 18000), from, to), 'hl', 'al'));
+            return evTry('galmee_fx12_' + lg[1], async () => {
+                let sv = null; try { sv = await evServer(lg); } catch (_) {}
+                const have = !!(sv && sv.schedule && sv.schedule.length);
+                if (have && Date.now() - sv.generated < 6 * 36e5) { // fresh server file: use it directly
+                    evFbSrc = `Server ${sv.schedule.length} (updated ${evAgo2(sv.generated)})`;
+                    return evFillLogos(lg, evWindow(sv.schedule, from, to), 'hl', 'al');
+                }
+                if (have) P.unshift(['Server', async () => sv.schedule]);
+                return evFillLogos(lg, evWindow(await evGather(P, 25000, 18000), from, to), 'hl', 'al');
+            });
         }
         function evStandings(lg) {
             const P = [];
@@ -7585,7 +7615,12 @@
                 });
                 return Object.values(T).map(r => Object.assign(r, { gd: r.gf - r.ga })).sort((a, b) => b.pts - a.pts || b.gd - a.gd || b.gf - a.gf).map((r, i) => Object.assign(r, { rank: i + 1 }));
             }]);
-            return evTry('galmee_st5_' + lg[1], async () => evFillLogos(lg, await evRace(P), 'logo', null));
+            return evTry('galmee_st6_' + lg[1], async () => {
+                let sv = null; try { sv = await evServer(lg); } catch (_) {}
+                if (sv && sv.standings && sv.standings.length && Date.now() - sv.generated < 6 * 36e5) return evFillLogos(lg, sv.standings, 'logo', null);
+                if (sv && sv.standings && sv.standings.length) P.unshift(['Server', async () => sv.standings]);
+                return evFillLogos(lg, await evRace(P), 'logo', null);
+            });
         }
 
         function evRenderFootball() {
@@ -7658,7 +7693,7 @@
             const draw = (d, n) => (tab === 'standings' ? evDrawStandings : evDrawSchedule)(body, d, n);
             // show the last saved copy instantly, then refresh in the background
             let cached = null;
-            try { const c = JSON.parse(localStorage.getItem((tab === 'standings' ? 'galmee_st5_' : 'galmee_fx11_') + lg[1]) || 'null'); if (c && c.data && c.data.length) cached = c.data; } catch (_) {}
+            try { const c = JSON.parse(localStorage.getItem((tab === 'standings' ? 'galmee_st6_' : 'galmee_fx12_') + lg[1]) || 'null'); if (c && c.data && c.data.length) cached = c.data; } catch (_) {}
             if (cached) draw(cached, 'Updating…');
             try {
                 const r = await (tab === 'standings' ? evStandings(lg) : evSchedule(lg));
@@ -8595,7 +8630,7 @@
 
         // ---- Check for updates: silently refreshes caches & service worker, then shows Updated ----
         // Keep APP_BUILD equal to the version number in CACHE_NAME inside sw.js
-        const APP_BUILD = 'v125';
+        const APP_BUILD = 'v126';
         function buildNum(v) { return parseInt(String(v || '').replace(/\D/g, ''), 10) || 0; }
         (function () { const el = document.getElementById('appVersionLabel'); if (el) el.textContent = APP_BUILD; })();
 
