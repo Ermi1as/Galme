@@ -1925,6 +1925,14 @@
         .fx-s { text-align: center; font-weight: 800; line-height: 1.2; }
         .fx-s small { display: block; font-size: 0.65rem; color: var(--text-muted); font-weight: 600; }
         .fx-s small.live { color: #ef4444; }
+        .fx-list { display: flex; flex-direction: column; gap: 10px; }
+        .fx-card { display: grid; grid-template-columns: 1fr 112px; align-items: center; background: var(--card-bg, rgba(255,255,255,0.7)); border: 1px solid var(--border); border-radius: 16px; padding: 10px 0 10px 14px; color: var(--text); }
+        .fx-teams { display: flex; flex-direction: column; gap: 6px; min-width: 0; padding-right: 8px; }
+        .fx-t { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 0.92rem; line-height: 1.2; min-width: 0; }
+        .fx-t img { width: 28px; height: 28px; object-fit: contain; flex: none; }
+        .fx-when { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; text-align: center; border-left: 1px solid var(--border); padding: 4px 8px; align-self: stretch; font-size: 0.74rem; color: var(--text-muted); line-height: 1.25; }
+        .fx-when b { font-size: 0.98rem; color: var(--text); }
+        .fx-when b.live { font-size: 0.72rem; color: #ef4444; }
         .fx-s small.fx-tm { color: var(--text); }
         .fx-s small.fx-dt { font-size: 0.6rem; font-weight: 700; white-space: nowrap; }
         .fx-tn { display: flex; align-items: center; gap: 8px; font-weight: 700; }
@@ -6955,7 +6963,7 @@
                 { iso: fx(5, 28), en: 'Downfall of the Derg', am: 'ደርግ የወደቀበት ቀን', k: 'n' },
                 { iso: ethToIso(gy - 7, 1, 1), en: 'Ethiopian New Year (Enkutatash)', am: 'እንቁጣጣሽ', k: 'y' },
                 { iso: ethToIso(gy - 7, 1, 17), en: 'Finding of the True Cross (Meskel)', am: 'መስቀል', k: 'c' },
-                { iso: fx(12, 8), en: 'የኅብረ-ብሔራዊት ኢትዮጵያ ቀን', am: '', k: 'n' }
+                { iso: fx(12, 8), en: 'Multinational Ethiopia Day', am: 'የኅብረ-ብሔራዊት ኢትዮጵያ ቀን', k: 'n' }
             ].concat(evIslamic(gy));
             L.sort((a, b) => a.iso < b.iso ? -1 : 1);
             evHolCache[gy] = L;
@@ -7445,7 +7453,7 @@
             });
         }
         function evSchedule(lg) {
-            const from = isoAdd(todayIso(), -1), to = isoAdd(todayIso(), 21); // upcoming matches, next 3 weeks
+            const from = isoAdd(todayIso(), -1), to = isoAdd(todayIso(), 14); // upcoming matches, next two weeks
             const ymd = s => s.replace(/-/g, '');
             const espn = async (a, b) => {
                 const d = await evGetJson(`${EV_ESPN}site/v2/sports/soccer/${lg[1]}/scoreboard?dates=${ymd(a)}-${ymd(b)}&limit=300`, 7000);
@@ -7453,12 +7461,14 @@
             };
             const P = [];
             if (!EV_NO_ESPN[lg[1]]) P.push(['ESPN', async () => {
+                // has the source loaded fixtures all the way to the end of the two-week window?
+                const covers = l => { const u = l.filter(evUpcoming); return u.length >= 6 && Math.max(...u.map(m => m.t)) >= Date.now() + 11 * 864e5; };
                 let list = await espn(from, to);
-                if (list.filter(evUpcoming).length < 6) { // few fixtures loaded: look further ahead
+                if (!covers(list)) { // few fixtures loaded: look further ahead
                     try { const w = await espn(from, isoAdd(todayIso(), 60)); if (w.length > list.length) list = w; } catch (_) {}
                 }
-                if (list.filter(evUpcoming).length < 6) { // range request returned little: ask day by day
-                    const days = Array.from({ length: 21 }, (_, i) => isoAdd(todayIso(), i));
+                if (!covers(list)) { // range request returned little: ask day by day
+                    const days = Array.from({ length: 15 }, (_, i) => isoAdd(todayIso(), i));
                     const rs = await Promise.allSettled(days.map(d => espn(d, d)));
                     const more = rs.flatMap(r => r.status === 'fulfilled' ? r.value : []);
                     if (more.length) list = list.concat(more);
@@ -7556,28 +7566,20 @@
         function evDrawSchedule(body, data, note) {
             const list = data.filter(evUpcoming).sort((a, b) => a.t - b.t);
             if (!list.length) { body.innerHTML = '<div class="ev-msg">No upcoming matches found for this league right now.</div>'; return; }
-            const groups = {};
-            list.forEach(m => { const k = isoFromDate(new Date(m.t)); (groups[k] = groups[k] || []).push(m); });
             const today = todayIso();
             let tz = ''; try { tz = new Date().toLocaleTimeString('en-US', { timeZoneName: 'short' }).split(' ').pop(); } catch (_) {}
-            let html = `<div class="ev-hint" style="margin:0 0 8px;padding:8px 14px 0;">${note ? escapeHtml(note) + ' ' : ''}Kickoff times are in your local time${tz ? ' (' + escapeHtml(tz) + ')' : ''}.</div>`;
-            Object.keys(groups).sort().forEach(iso => {
-                const e = isoToEthiopian(iso);
-                const dTxt = settings.ethCal ? `${ETH_MONTHS[e.month - 1]} ${e.day}` : new Date(iso + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-                html += `<div class="fx-day${iso === today ? ' today' : ''}">${EV_DAYS[isoWeekday(iso)]}, ${escapeHtml(dTxt)}${iso === today ? ' &middot; Today' : ''}</div>`;
-                groups[iso].forEach(m => {
-                    let mid;
-                    const tm = m.noTime ? 'TBA' : new Date(m.t).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
-                    const dl = `<small class="fx-dt">${escapeHtml(evDateLbl(iso))}</small>`;
-                    const hasScore = !(m.hs === '' || m.hs === undefined || m.hs === null);
-                    // same layout for every match: time on top, weekday + date under it
-                    if (m.state === 'pre' || (!hasScore && m.state !== 'in')) mid = escapeHtml(tm) + dl;
-                    else if (m.state === 'in') mid = `${escapeHtml(m.hs)} - ${escapeHtml(m.as)}<small class="live">${escapeHtml(m.clock || 'LIVE')} &middot; ${escapeHtml(tm)}</small>${dl}`;
-                    else mid = `${escapeHtml(m.hs)} - ${escapeHtml(m.as)}<small>FT &middot; ${escapeHtml(tm)}</small>${dl}`;
-                    html += `<div class="fx-row"><span class="fx-h">${escapeHtml(m.home)}</span>${evTeamImg(m.hl)}<span class="fx-s">${mid}</span>${evTeamImg(m.al)}<span class="fx-a">${escapeHtml(m.away)}</span></div>`;
-                });
+            let html = `<div class="ev-hint" style="margin:0 2px 8px;">${note ? escapeHtml(note) + ' ' : ''}Next two weeks &middot; kickoff times in your local time${tz ? ' (' + escapeHtml(tz) + ')' : ''}.</div><div class="fx-list">`;
+            list.forEach(m => {
+                const iso = isoFromDate(new Date(m.t));
+                const tm = m.noTime ? 'Time TBA' : new Date(m.t).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+                const dl = iso === today ? 'Today &middot; ' + escapeHtml(evDateLbl(iso).replace(/^\S+\s/, '')) : escapeHtml(evDateLbl(iso));
+                const hasScore = !(m.hs === '' || m.hs === undefined || m.hs === null);
+                let when;
+                if (m.state === 'in') when = `<b class="live">${escapeHtml(m.clock || 'LIVE')}</b><b>${hasScore ? escapeHtml(m.hs) + ' - ' + escapeHtml(m.as) : ''}</b><span>${dl}</span><span>${escapeHtml(tm)}</span>`;
+                else when = `<span>${dl}</span><b>${escapeHtml(tm)}</b>`;
+                html += `<div class="fx-card"><div class="fx-teams"><div class="fx-t">${evTeamImg(m.hl)}<span>${escapeHtml(m.home)}</span></div><div class="fx-t">${evTeamImg(m.al)}<span>${escapeHtml(m.away)}</span></div></div><div class="fx-when">${when}</div></div>`;
             });
-            body.innerHTML = `<div class="ev-card" style="padding:0;overflow:hidden;">${html}</div>`;
+            body.innerHTML = html + '</div>';
         }
         function evDrawStandings(body, rows, note) {
             body.innerHTML = `<div class="ev-card" style="padding:8px 10px;overflow-x:auto;">${note ? `<div class="ev-hint" style="margin:0 0 6px;">${escapeHtml(note)}</div>` : ''}<table class="ev-tbl"><tr><th>#</th><th class="t">Team</th><th>P</th><th>W</th><th>D</th><th>L</th><th>GD</th><th>Pts</th></tr>` +
@@ -8527,7 +8529,7 @@
 
         // ---- Check for updates: silently refreshes caches & service worker, then shows Updated ----
         // Keep APP_BUILD equal to the version number in CACHE_NAME inside sw.js
-        const APP_BUILD = 'v119';
+        const APP_BUILD = 'v120';
         function buildNum(v) { return parseInt(String(v || '').replace(/\D/g, ''), 10) || 0; }
         (function () { const el = document.getElementById('appVersionLabel'); if (el) el.textContent = APP_BUILD; })();
 
