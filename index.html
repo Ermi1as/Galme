@@ -1918,21 +1918,13 @@
         .evpk-opt:disabled { opacity: 0.4; }
         .fx-day { background: rgba(120, 130, 150, 0.14); color: var(--text); font-weight: 800; font-size: 0.9rem; padding: 10px 14px; }
         .fx-day.today { color: var(--header-bg); }
-        .fx-row { display: grid; grid-template-columns: 1fr 30px 74px 30px 1fr; gap: 6px; align-items: center; padding: 10px 8px; border-top: 1px solid var(--border); color: var(--text); font-size: 0.88rem; }
-        .fx-row img, .fx-tn img { width: 30px; height: 30px; object-fit: contain; }
+        .fx-row { display: grid; grid-template-columns: 1fr 38px 58px 38px 1fr; gap: 6px; align-items: center; padding: 10px 8px; border-top: 1px solid var(--border); color: var(--text); font-size: 0.88rem; }
+        .fx-row img, .fx-tn img { width: 36px; height: 36px; object-fit: contain; }
         .fx-h { text-align: right; font-weight: 700; }
         .fx-a { text-align: left; font-weight: 700; }
-        .fx-s { text-align: center; font-weight: 800; line-height: 1.2; }
+        .fx-s { text-align: center; font-weight: 800; font-size: 1rem; line-height: 1.2; }
         .fx-s small { display: block; font-size: 0.65rem; color: var(--text-muted); font-weight: 600; }
         .fx-s small.live { color: #ef4444; }
-        .fx-list { display: flex; flex-direction: column; gap: 10px; }
-        .fx-card { display: grid; grid-template-columns: 1fr 112px; align-items: center; background: var(--card-bg, rgba(255,255,255,0.7)); border: 1px solid var(--border); border-radius: 16px; padding: 10px 0 10px 14px; color: var(--text); }
-        .fx-teams { display: flex; flex-direction: column; gap: 6px; min-width: 0; padding-right: 8px; }
-        .fx-t { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 0.92rem; line-height: 1.2; min-width: 0; }
-        .fx-t img { width: 28px; height: 28px; object-fit: contain; flex: none; }
-        .fx-when { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; text-align: center; border-left: 1px solid var(--border); padding: 4px 8px; align-self: stretch; font-size: 0.74rem; color: var(--text-muted); line-height: 1.25; }
-        .fx-when b { font-size: 0.98rem; color: var(--text); }
-        .fx-when b.live { font-size: 0.72rem; color: #ef4444; }
         .fx-s small.fx-tm { color: var(--text); }
         .fx-s small.fx-dt { font-size: 0.6rem; font-weight: 700; white-space: nowrap; }
         .fx-tn { display: flex; align-items: center; gap: 8px; font-weight: 700; }
@@ -7566,20 +7558,30 @@
         function evDrawSchedule(body, data, note) {
             const list = data.filter(evUpcoming).sort((a, b) => a.t - b.t);
             if (!list.length) { body.innerHTML = '<div class="ev-msg">No upcoming matches found for this league right now.</div>'; return; }
+            const groups = {};
+            list.forEach(m => { const k = isoFromDate(new Date(m.t)); (groups[k] = groups[k] || []).push(m); });
             const today = todayIso();
             let tz = ''; try { tz = new Date().toLocaleTimeString('en-US', { timeZoneName: 'short' }).split(' ').pop(); } catch (_) {}
-            let html = `<div class="ev-hint" style="margin:0 2px 8px;">${note ? escapeHtml(note) + ' ' : ''}Next two weeks &middot; kickoff times in your local time${tz ? ' (' + escapeHtml(tz) + ')' : ''}.</div><div class="fx-list">`;
-            list.forEach(m => {
-                const iso = isoFromDate(new Date(m.t));
-                const tm = m.noTime ? 'Time TBA' : new Date(m.t).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
-                const dl = iso === today ? 'Today &middot; ' + escapeHtml(evDateLbl(iso).replace(/^\S+\s/, '')) : escapeHtml(evDateLbl(iso));
-                const hasScore = !(m.hs === '' || m.hs === undefined || m.hs === null);
-                let when;
-                if (m.state === 'in') when = `<b class="live">${escapeHtml(m.clock || 'LIVE')}</b><b>${hasScore ? escapeHtml(m.hs) + ' - ' + escapeHtml(m.as) : ''}</b><span>${dl}</span><span>${escapeHtml(tm)}</span>`;
-                else when = `<span>${dl}</span><b>${escapeHtml(tm)}</b>`;
-                html += `<div class="fx-card"><div class="fx-teams"><div class="fx-t">${evTeamImg(m.hl)}<span>${escapeHtml(m.home)}</span></div><div class="fx-t">${evTeamImg(m.al)}<span>${escapeHtml(m.away)}</span></div></div><div class="fx-when">${when}</div></div>`;
+            let html = `<div class="ev-hint" style="margin:0 0 8px;padding:8px 14px 0;">${note ? escapeHtml(note) + ' ' : ''}Next two weeks &middot; kickoff times in your local time${tz ? ' (' + escapeHtml(tz) + ')' : ''}.</div>`;
+            Object.keys(groups).sort().forEach(iso => {
+                const e = isoToEthiopian(iso);
+                const dTxt = settings.ethCal ? `${ETH_MONTHS[e.month - 1]} ${e.day}` : new Date(iso + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+                html += `<div class="fx-day${iso === today ? ' today' : ''}">${EV_DAYS[isoWeekday(iso)]}, ${escapeHtml(dTxt)}${iso === today ? ' &middot; Today' : ''}</div>`;
+                groups[iso].forEach(m => {
+                    let mid;
+                    if (m.state === 'in') {
+                        const hasScore = !(m.hs === '' || m.hs === undefined || m.hs === null);
+                        mid = `${hasScore ? escapeHtml(m.hs) + ' - ' + escapeHtml(m.as) : 'LIVE'}<small class="live">${escapeHtml(m.clock || 'LIVE')}</small>`;
+                    } else if (m.noTime) mid = 'TBA';
+                    else {
+                        // "3:30" big, "PM" small underneath
+                        const parts = new Date(m.t).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }).split(' ');
+                        mid = `${escapeHtml(parts[0])}${parts[1] ? `<small>${escapeHtml(parts[1])}</small>` : ''}`;
+                    }
+                    html += `<div class="fx-row"><span class="fx-h">${escapeHtml(m.home)}</span>${evTeamImg(m.hl)}<span class="fx-s">${mid}</span>${evTeamImg(m.al)}<span class="fx-a">${escapeHtml(m.away)}</span></div>`;
+                });
             });
-            body.innerHTML = html + '</div>';
+            body.innerHTML = `<div class="ev-card" style="padding:0;overflow:hidden;">${html}</div>`;
         }
         function evDrawStandings(body, rows, note) {
             body.innerHTML = `<div class="ev-card" style="padding:8px 10px;overflow-x:auto;">${note ? `<div class="ev-hint" style="margin:0 0 6px;">${escapeHtml(note)}</div>` : ''}<table class="ev-tbl"><tr><th>#</th><th class="t">Team</th><th>P</th><th>W</th><th>D</th><th>L</th><th>GD</th><th>Pts</th></tr>` +
@@ -8529,7 +8531,7 @@
 
         // ---- Check for updates: silently refreshes caches & service worker, then shows Updated ----
         // Keep APP_BUILD equal to the version number in CACHE_NAME inside sw.js
-        const APP_BUILD = 'v120';
+        const APP_BUILD = 'v121';
         function buildNum(v) { return parseInt(String(v || '').replace(/\D/g, ''), 10) || 0; }
         (function () { const el = document.getElementById('appVersionLabel'); if (el) el.textContent = APP_BUILD; })();
 
