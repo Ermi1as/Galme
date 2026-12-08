@@ -1,4 +1,7 @@
 {
+  "v125": [
+    "Football: logos for every team (ESPN team logos + league team lists), more Ethiopian Premier League fixtures (upcoming rounds), live matches refresh every minute, and the data sources used are shown above the schedule."
+  ],
   "v124": [
     "Football: kickoff times and dates are now taken from ESPN (exact times) instead of placeholder times from other sources. Matches that only have a guessed time show TBA."
   ],
