@@ -1868,7 +1868,9 @@
         .ev-news b { font-size: 0.92rem; line-height: 1.3; display: block; }
         .ev-news small { color: var(--text-muted); font-size: 0.74rem; }
         .ev-lg { width: 100%; display: flex; align-items: center; gap: 12px; background: none; border: 0; border-bottom: 1px solid var(--border); padding: 16px 4px; font-size: 1rem; font-weight: 700; color: var(--text); text-align: left; cursor: pointer; }
-        .ev-lg .b { width: 40px; height: 40px; border-radius: 12px; background: var(--icon-box-bg); display: flex; align-items: center; justify-content: center; font-size: 1.3rem; }
+        .ev-lg .b { width: 52px; height: 52px; border-radius: 12px; background: #fff; border: 1px solid var(--border); display: flex; align-items: center; justify-content: center; flex: 0 0 52px; padding: 4px; box-sizing: border-box; }
+        .ev-lg .b img, .fx-lgico { width: 100%; height: 100%; object-fit: contain; }
+        .fx-lgico { width: 28px; height: 28px; border-radius: 6px; background: #fff; padding: 2px; box-sizing: border-box; }
         .ev-tbl { width: 100%; border-collapse: collapse; font-size: 0.82rem; color: var(--text); }
         .ev-tbl th { color: var(--text-muted); font-weight: 700; text-align: center; padding: 6px 2px; }
         .ev-tbl td { text-align: center; padding: 7px 2px; border-top: 1px solid var(--border); }
@@ -7271,8 +7273,10 @@
             throw last;
         }
         const EV_ESPN = 'https://site.api.espn.com/apis/';
-        // [name, ESPN slug, TheSportsDB league id]
-        const EV_LEAGUES = [['Ethiopian Premier League', 'eth.1', 4959], ['English Premier League', 'eng.1', 4328], ['UEFA Champions League', 'uefa.champions', 4480], ['Bundesliga', 'ger.1', 4331], ['La Liga', 'esp.1', 4335], ['Serie A', 'ita.1', 4332]];
+        const EV_ICONS = {"eth": "data:image/webp;base64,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", "eng": "data:image/webp;base64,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", "ucl": "data:image/webp;base64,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", "ger": "data:image/webp;base64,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", "esp": "data:image/webp;base64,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", "ita": "data:image/webp;base64,UklGRq4FAABXRUJQVlA4IKIFAAAwHwCdASpUAGIAPjEWiUOiISEUOjToIAMEoA1bXAwF/lH4u85LxR3F40UoPSt9w+3r4GepTzAP0s/x/U28yv7OdRn0D/59/XPVs9QD0APLB/bv4Wf24/aX2iLnZ+F/m741PLHsBlJ3un4zaJn+1flVxVGSv7D+ZH9k1zv8p/vH5M82x2N7AH59/4Xp+59/zL/B/8T/E/AJ/Iv6Z/p/za42MtokGFEmfB8oEl6fw5syZX/BuWWLFAu41/S/Fd3eBo4gOwMIR7D/z8FuxCbaWu1h8y4I67WOos2AFq49Zp0+p84PP3+wjuj3HODFp1r0jehP7dTKD50RuvY+/bXPJbR4SAAA/v7deACSwQt1wdLgDpKSD2IHrOJizkwW4RBaYeOVz/ovH8uneFBZX05IdhXDneZefuB7kFh2pcQjmOl4pqv/1YZ2mSEvfP9ynZAboP6PjN+H/+f/DfPqoxxgfd7n+Tb4N9q7lSY0lNpjfTLwySnBRfmpg5iqRq1hdpE9owOpxDlO2KV0dJrGlEoRAcXkJwlVFy8FJJ+0C9+2FmdytvsO8eXrih2EB8pgQvTS2SkgYJKxsrth3EYIGt/Nnu6bc4MeBy8Q6ZkoRsIFqXObag6tQLsiFyxlqE5yGG2l7WkaNg9GtUAADr02V8hB6RvRpnngNWgJI+m0Lc8c9of/j63M8gFNwzyAYEw4ZvCBeqMY/EyBPcp1xODo/3MmKMoD+aS9Y9lIRf9XbmasTDFO5HELqr/TF4fHvtXZyphthrpvrtJNsKO/rbd7x23qD7tOL8rIx+wKxIDfodfB4Lw3Q2ADoupMKfo2fb9O/rdAM9S1p/kZkfVupdJmdDYzRP2i1j0veNfU/Mt6xic0MTfu8tieOO7+o4+b3aOv45YmB8nV+QxU7XaG3LKoRtURqZi3cJO8RyDy0g1M5Flf6qgqP8HU+RiWXX0ANyEQflLxGmShxheBVH20xbLjvknx9BXAXIZ1Ae1zqbUafOOIRAYtV4zTg6BF8QtQMR+bpYwWlqvaw3/lYOZKCfpUjWVGR9yU2d9fWNU6In+UompQGFyu6kXwsnmJatz15vWFskMIsQnJs6AY/cGVmndG0ffruBByFyFFpyOgs/4AiLRJFoT3ilfihIbDI3xNyw1NBgWk/FLvdsBI5DZbKP/d4mrcMQPmuUpccU6zkjE95SgFLym6lEQLQdUHKJtJSd/GSznaFV1BfoHs3Oa8ID1M9YXUGhpUXROVt/78ckhP6VV4+Ltj9D8xAAQOCXHv/fjvVy/ClW0PXcxB8YuqqNtij4eSnsxsv41C9Jq6VjRGxS7QokQy5Wu0lboquX2OQ+zXPfVDE1xXVFX4LtInnUCVI2um7lZBu+mmSBjjas3r0pNxPfIN6g9nYxl3WnRPrDsAw/Qi51TZnnlscKoh1owu4bVZw0CK/uninxfhf13jv2uzfmTfGsfwU57N2X+6/IZhiF0uPk156DCU02+d6UXpALVfrut0Bq2E411cyQMv8UDOrsd3frOBiChMiOa3wLOx7ug1z5j0w8V8BUx0v2D64eeOzzEw7n7J1E+Rq/usY//pMQrU+pxij3EI/C30lTgv0+dw29XC19vInFSc1jMtTudLV59FS4e7fF9XH/jety3/Tmoh0Lio/oprveVPz87v9x/+J+d9YvdRbfkEo2spd6upbz02MLoMcGEoi5QhKd7W0cV3lup0iDQjzToi1vKLz/TVUvpZXiV2rveUYPKk8zaubLIBojQBuytRX/RDSPvUo/hC+pcp2PqmCsLHf3pp01JoxQcM8BQHnuY+jrhOQkpRl0xashmTSNkUnu1w+lA87wBDtCTZXR+2Z+6WTE6N9Yzp3Lx22a9Z4NibqWr2nSgl2lrf/BrwcNED/otXt6PTSnu8y3uyUIRTrOL+IGjQSNgkQt+AAA=="};
+        // [name, ESPN slug, TheSportsDB league id, icon]
+        const EV_LEAGUES = [['Ethiopian Premier League', 'eth.1', 4959, EV_ICONS.eth], ['English Premier League', 'eng.1', 4328, EV_ICONS.eng], ['UEFA Champions League', 'uefa.champions', 4480, EV_ICONS.ucl], ['Bundesliga', 'ger.1', 4331, EV_ICONS.ger], ['La Liga', 'esp.1', 4335, EV_ICONS.esp], ['Serie A', 'ita.1', 4332, EV_ICONS.ita]];
+        const EV_PAST_DAYS = 14, EV_AHEAD_DAYS = 92; // last two weeks + next three months
         const EV_OF_CODE = { 'eng.1': 'en.1', 'ger.1': 'de.1', 'esp.1': 'es.1', 'ita.1': 'it.1' };
         var evFbNotes = '';
 
@@ -7346,10 +7350,12 @@
         function evUpcoming(m) { return m.state === 'in' || (m.state !== 'post' && m.t >= Date.now() - 3 * 36e5); }
         function evWindow(list, from, to) {
             const seen = {};
-            const up = list.filter(m => { const k = m.home + m.away + m.t; if (seen[k] || !m.home || !m.away || !Number.isFinite(m.t)) return false; seen[k] = 1; return evUpcoming(m); }).sort((a, b) => a.t - b.t);
-            const t1 = Date.parse(to + 'T23:59:59');
-            const win = up.filter(m => m.t <= t1 || m.state === 'in');
-            return win.length ? win : up.slice(0, 10); // league break: show the next 10 matches
+            const all = list.filter(m => { const k = m.home + m.away + m.t; if (seen[k] || !m.home || !m.away || !Number.isFinite(m.t)) return false; seen[k] = 1; return true; }).sort((a, b) => a.t - b.t);
+            const t0 = Date.parse(from + 'T00:00:00'), t1 = Date.parse(to + 'T23:59:59');
+            const win = all.filter(m => (m.t >= t0 && m.t <= t1) || m.state === 'in');
+            if (win.length) return win;
+            const now = Date.now(); // league break / sparse data: last 10 results + next 10 fixtures
+            return all.filter(m => m.t < now).slice(-10).concat(all.filter(m => m.t >= now).slice(0, 10));
         }
         // openfootball (public-domain data on GitHub): fixtures + results of the season, no logos
         async function evOpenFootball(slug) {
@@ -7445,27 +7451,20 @@
             });
         }
         function evSchedule(lg) {
-            const from = isoAdd(todayIso(), -1), to = isoAdd(todayIso(), 14); // upcoming matches, next two weeks
-            const ymd = s => s.replace(/-/g, '');
+            const from = isoAdd(todayIso(), -EV_PAST_DAYS), to = isoAdd(todayIso(), EV_AHEAD_DAYS); // last 2 weeks + next 3 months
+            const ymd = x => x.replace(/-/g, '');
             const espn = async (a, b) => {
                 const d = await evGetJson(`${EV_ESPN}site/v2/sports/soccer/${lg[1]}/scoreboard?dates=${ymd(a)}-${ymd(b)}&limit=300`, 7000);
                 return ((d && d.events) || []).map(evEspnMap).filter(m => m.home && m.away && Number.isFinite(m.t));
             };
             const P = [];
             if (!EV_NO_ESPN[lg[1]]) P.push(['ESPN', async () => {
-                // has the source loaded fixtures all the way to the end of the two-week window?
-                const covers = l => { const u = l.filter(evUpcoming); return u.length >= 6 && Math.max(...u.map(m => m.t)) >= Date.now() + 11 * 864e5; };
-                let list = await espn(from, to);
-                if (!covers(list)) { // few fixtures loaded: look further ahead
-                    try { const w = await espn(from, isoAdd(todayIso(), 60)); if (w.length > list.length) list = w; } catch (_) {}
-                }
-                if (!covers(list)) { // range request returned little: ask day by day
-                    const days = Array.from({ length: 15 }, (_, i) => isoAdd(todayIso(), i));
-                    const rs = await Promise.allSettled(days.map(d => espn(d, d)));
-                    const more = rs.flatMap(r => r.status === 'fulfilled' ? r.value : []);
-                    if (more.length) list = list.concat(more);
-                }
-                return list;
+                // ask in ~4-week chunks at once (long ranges are often cut short), then merge
+                const chunks = []; let a = from;
+                while (a <= to) { let b = isoAdd(a, 27); if (b > to) b = to; chunks.push([a, b]); a = isoAdd(b, 1); }
+                const rs = await Promise.allSettled(chunks.map(c => espn(c[0], c[1])));
+                if (rs.every(r => r.status === 'rejected')) throw rs[0].reason;
+                return rs.flatMap(r => r.status === 'fulfilled' ? r.value : []);
             }]);
             if (lg[1] === 'ger.1') P.push(['OpenLigaDB', async () => {
                 // free German football API: exact UTC kickoff times and club logos
@@ -7491,7 +7490,7 @@
                 return rs.flatMap(r => ok(r)).map(evSdbMap);
             }]);
             if (EV_OF_CODE[lg[1]]) P.push(['GitHub', async () => (await evOpenFootball(lg[1])).map(x => evOfMap(x, EV_OF_TZ[lg[1]]))]);
-            return evTry('galmee_fx7_' + lg[1], async () => evWindow(await evGather(P), from, to));
+            return evTry('galmee_fx8_' + lg[1], async () => evWindow(await evGather(P), from, to));
         }
         function evStandings(lg) {
             const P = [];
@@ -7534,13 +7533,13 @@
             if (s.lgTab !== 'standings') s.lgTab = 'schedule';
             try { localStorage.removeItem('galmee_football_api'); } catch (_) {}
             if (s.league === null) {
-                el.innerHTML = `<div class="ev-card" style="padding:4px 12px;">` + EV_LEAGUES.map((l, i) => `<button type="button" class="ev-lg" data-lg="${i}"><span class="b">⚽</span>${l[0]}</button>`).join('') + `</div>`;
+                el.innerHTML = `<div class="ev-card" style="padding:4px 12px;">` + EV_LEAGUES.map((l, i) => `<button type="button" class="ev-lg" data-lg="${i}"><span class="b"><img src="${l[3]}" alt=""></span>${l[0]}</button>`).join('') + `</div>`;
                 el.querySelectorAll('[data-lg]').forEach(b => b.addEventListener('click', () => { s.league = +b.dataset.lg; s.lgTab = 'schedule'; evRenderFootball(); }));
                 return;
             }
             const lg = EV_LEAGUES[s.league];
             const tabs = [['schedule', 'Schedule'], ['standings', 'Standings']];
-            el.innerHTML = `<div style="display:flex;align-items:center;gap:8px;margin-bottom:10px;"><button type="button" class="ev-btn" id="evLgBack">&lsaquo; Back</button><b style="color:var(--text);">${lg[0]}</b></div>
+            el.innerHTML = `<div style="display:flex;align-items:center;gap:8px;margin-bottom:10px;"><button type="button" class="ev-btn" id="evLgBack">&lsaquo; Back</button><img class="fx-lgico" src="${lg[3]}" alt=""><b style="color:var(--text);">${lg[0]}</b></div>
                 <div class="ev-tabs">${tabs.map(t => `<button type="button" class="ev-tab${t[0] === s.lgTab ? ' active' : ''}" data-lt="${t[0]}">${t[1]}</button>`).join('')}<button type="button" class="ev-tab" id="evLgRefresh">&#8635;</button></div>
                 <div id="evLgBody"><div class="ev-msg">Loading…</div></div>`;
             document.getElementById('evLgBack').addEventListener('click', () => { s.league = null; evRenderFootball(); });
@@ -7556,22 +7555,27 @@
             return `${wd}, ${new Date(iso + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}`;
         }
         function evDrawSchedule(body, data, note) {
-            const list = data.filter(evUpcoming).sort((a, b) => a.t - b.t);
-            if (!list.length) { body.innerHTML = '<div class="ev-msg">No upcoming matches found for this league right now.</div>'; return; }
+            const list = data.slice().sort((a, b) => a.t - b.t);
+            if (!list.length) { body.innerHTML = '<div class="ev-msg">No matches found for this league right now.</div>'; return; }
             const groups = {};
             list.forEach(m => { const k = isoFromDate(new Date(m.t)); (groups[k] = groups[k] || []).push(m); });
             const today = todayIso();
+            const keys = Object.keys(groups).sort();
+            const upKey = keys.find(k => k >= today);
             let tz = ''; try { tz = new Date().toLocaleTimeString('en-US', { timeZoneName: 'short' }).split(' ').pop(); } catch (_) {}
-            let html = `<div class="ev-hint" style="margin:0 0 8px;padding:8px 14px 0;">${note ? escapeHtml(note) + ' ' : ''}Next two weeks &middot; kickoff times in your local time${tz ? ' (' + escapeHtml(tz) + ')' : ''}.</div>`;
-            Object.keys(groups).sort().forEach(iso => {
+            let html = `<div class="ev-hint" style="margin:0 0 8px;padding:8px 14px 0;">${note ? escapeHtml(note) + ' ' : ''}Last 2 weeks &amp; next 3 months &middot; kickoff times in your local time${tz ? ' (' + escapeHtml(tz) + ')' : ''}.</div>`;
+            if (upKey) html += `<div style="padding:0 14px 8px;"><button type="button" class="ev-btn" id="fxJump">Jump to upcoming &darr;</button></div>`;
+            keys.forEach(iso => {
                 const e = isoToEthiopian(iso);
                 const dTxt = settings.ethCal ? `${ETH_MONTHS[e.month - 1]} ${e.day}` : new Date(iso + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-                html += `<div class="fx-day${iso === today ? ' today' : ''}">${EV_DAYS[isoWeekday(iso)]}, ${escapeHtml(dTxt)}${iso === today ? ' &middot; Today' : ''}</div>`;
+                html += `<div class="fx-day${iso === today ? ' today' : ''}"${iso === upKey ? ' id="fxUpcoming"' : ''}>${EV_DAYS[isoWeekday(iso)]}, ${escapeHtml(dTxt)}${iso === today ? ' &middot; Today' : ''}</div>`;
                 groups[iso].forEach(m => {
                     let mid;
+                    const hasScore = !(m.hs === '' || m.hs === undefined || m.hs === null);
                     if (m.state === 'in') {
-                        const hasScore = !(m.hs === '' || m.hs === undefined || m.hs === null);
                         mid = `${hasScore ? escapeHtml(m.hs) + ' - ' + escapeHtml(m.as) : 'LIVE'}<small class="live">${escapeHtml(m.clock || 'LIVE')}</small>`;
+                    } else if (m.state === 'post' && hasScore) {
+                        mid = `${escapeHtml(m.hs)} - ${escapeHtml(m.as)}<small>FT</small>`;
                     } else if (m.noTime) mid = 'TBA';
                     else {
                         // "3:30" big, "PM" small underneath
@@ -7582,6 +7586,8 @@
                 });
             });
             body.innerHTML = `<div class="ev-card" style="padding:0;overflow:hidden;">${html}</div>`;
+            const j = document.getElementById('fxJump');
+            if (j) j.addEventListener('click', () => { const t = document.getElementById('fxUpcoming'); if (t) t.scrollIntoView({ behavior: 'smooth', block: 'start' }); });
         }
         function evDrawStandings(body, rows, note) {
             body.innerHTML = `<div class="ev-card" style="padding:8px 10px;overflow-x:auto;">${note ? `<div class="ev-hint" style="margin:0 0 6px;">${escapeHtml(note)}</div>` : ''}<table class="ev-tbl"><tr><th>#</th><th class="t">Team</th><th>P</th><th>W</th><th>D</th><th>L</th><th>GD</th><th>Pts</th></tr>` +
@@ -7594,7 +7600,7 @@
             const draw = (d, n) => (tab === 'standings' ? evDrawStandings : evDrawSchedule)(body, d, n);
             // show the last saved copy instantly, then refresh in the background
             let cached = null;
-            try { const c = JSON.parse(localStorage.getItem((tab === 'standings' ? 'galmee_st4_' : 'galmee_fx7_') + lg[1]) || 'null'); if (c && c.data && c.data.length) cached = c.data; } catch (_) {}
+            try { const c = JSON.parse(localStorage.getItem((tab === 'standings' ? 'galmee_st4_' : 'galmee_fx8_') + lg[1]) || 'null'); if (c && c.data && c.data.length) cached = c.data; } catch (_) {}
             if (cached) draw(cached, 'Updating…');
             try {
                 const r = await (tab === 'standings' ? evStandings(lg) : evSchedule(lg));
@@ -8531,7 +8537,7 @@
 
         // ---- Check for updates: silently refreshes caches & service worker, then shows Updated ----
         // Keep APP_BUILD equal to the version number in CACHE_NAME inside sw.js
-        const APP_BUILD = 'v121';
+        const APP_BUILD = 'v122';
         function buildNum(v) { return parseInt(String(v || '').replace(/\D/g, ''), 10) || 0; }
         (function () { const el = document.getElementById('appVersionLabel'); if (el) el.textContent = APP_BUILD; })();
 
