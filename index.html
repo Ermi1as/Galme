@@ -7212,13 +7212,34 @@
             ['Latest', [['BBC Amharic', 'https://feeds.bbci.co.uk/amharic/rss.xml'], ['BBC Africa', 'https://feeds.bbci.co.uk/news/world/africa/rss.xml'], ['Addis Standard', 'https://addisstandard.com/feed/']]],
             ['Economy', [['BBC Business', 'https://feeds.bbci.co.uk/news/business/rss.xml'], ['CNBC Economy', 'https://search.cnbc.com/rs/search/combinedcms/view.xml?partnerId=wrss01&id=20910258']]],
             ['USA Economy', [['CNBC Economy', 'https://search.cnbc.com/rs/search/combinedcms/view.xml?partnerId=wrss01&id=20910258'], ['MarketWatch', 'https://feeds.content.dowjones.io/public/rss/mw_topstories'], ['Federal Reserve', 'https://www.federalreserve.gov/feeds/press_all.xml']]],
-            ['Crypto', [['CoinDesk', 'https://www.coindesk.com/arc/outboundfeeds/rss/'], ['Cointelegraph', 'https://cointelegraph.com/rss'], ['Decrypt', 'https://decrypt.co/feed']]]
+            ['Crypto', [['CoinDesk', 'https://www.coindesk.com/arc/outboundfeeds/rss/'], ['Cointelegraph', 'https://cointelegraph.com/rss'], ['Decrypt', 'https://decrypt.co/feed']]],
+            ['Forex', []]
         ];
+        const EV_NEWS_KEYS = ['latest', 'economy', 'usa', 'crypto', 'forex'];
         function evAgo(ms) {
             const m = Math.max(1, Math.round((Date.now() - ms) / 60000));
             if (m < 60) return m + ' min ago';
             if (m < 1440) return Math.round(m / 60) + ' h ago';
             return Math.round(m / 1440) + ' d ago';
+        }
+        function evRenderForex(el, chips, file) {
+            const list = ((file && file.items) || []).slice().sort((a, b) => a.ts - b.ts);
+            if (!list.length) {
+                el.innerHTML = chips + '<div class="ev-msg">Forex calendar not downloaded yet.</div>';
+                return;
+            }
+            const colors = { High: '#d32f2f', Medium: '#f57c00', Low: '#e0b400' };
+            let day = '', body = '';
+            list.forEach(e => {
+                const d = new Date(e.ts), label = d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
+                if (label !== day) {
+                    body += `${day ? '</div>' : ''}<div class="ev-card"><h4>${label}</h4>`;
+                    day = label;
+                }
+                const time = d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+                body += `<div class="ev-news"><span style="width:10px;height:10px;border-radius:3px;margin-top:4px;flex-shrink:0;background:${colors[e.impact] || '#9e9e9e'}"></span><div><b>${escapeHtml(e.cur)} &middot; ${escapeHtml(e.title)}</b><small>${time}${e.forecast ? ' &middot; Forecast ' + escapeHtml(e.forecast) : ''}${e.previous ? ' &middot; Previous ' + escapeHtml(e.previous) : ''}</small></div></div>`;
+            });
+            el.innerHTML = chips + `<div class="ev-hint">Forex Factory, this week &middot; updated ${evAgo(file.updated)}</div>` + body + '</div>';
         }
         async function evLoadNews(si) {
             const s = evState(), el = document.getElementById('evp-news');
@@ -7231,16 +7252,35 @@
                 document.getElementById('evNewsRefresh').addEventListener('click', () => evLoadNews(si));
             };
             bind();
-            const results = await Promise.allSettled(cat[1].map(f => evFetchJson('https://api.rss2json.com/v1/api.json?rss_url=' + encodeURIComponent(f[1]), 'galmee_news_' + f[1])));
-            let items = [], stale = false;
-            results.forEach((r, i) => {
-                if (r.status !== 'fulfilled') return;
-                if (r.value.stale) stale = true;
-                ((r.value.data && r.value.data.items) || []).forEach(it => {
-                    const ts = Date.parse(String(it.pubDate || '').replace(' ', 'T') + 'Z');
-                    items.push({ it, src: cat[1][i][0], ts: Number.isFinite(ts) ? ts : 0 });
+            const key = EV_NEWS_KEYS[si];
+            let items = [], stale = false, file = null;
+            try {
+                const res = await fetch('./data/news/' + key + '.json', { cache: 'no-store' });
+                if (res.ok) file = await res.json();
+            } catch (e) {}
+            if (key === 'forex') {
+                if (evState().pane !== 'news' || evState().newsCat !== si) return;
+                evRenderForex(el, chips, file);
+                bind();
+                return;
+            }
+            if (file && file.items && file.items.length && Date.now() - file.updated < 10800000) {
+                items = file.items.map(x => ({ it: { title: x.title, link: x.link, thumbnail: x.img }, src: x.src, ts: x.ts }));
+            } else {
+                const results = await Promise.allSettled(cat[1].map(f => evFetchJson('https://api.rss2json.com/v1/api.json?rss_url=' + encodeURIComponent(f[1]), 'galmee_news_' + f[1])));
+                results.forEach((r, i) => {
+                    if (r.status !== 'fulfilled') return;
+                    if (r.value.stale) stale = true;
+                    ((r.value.data && r.value.data.items) || []).forEach(it => {
+                        const ts = Date.parse(String(it.pubDate || '').replace(' ', 'T') + 'Z');
+                        items.push({ it, src: cat[1][i][0], ts: Number.isFinite(ts) ? ts : 0 });
+                    });
                 });
-            });
+                if (!items.length && file && file.items) {
+                    stale = true;
+                    items = file.items.map(x => ({ it: { title: x.title, link: x.link, thumbnail: x.img }, src: x.src, ts: x.ts }));
+                }
+            }
             if (evState().pane !== 'news' || evState().newsCat !== si) return;
             const seen = {};
             items = items.filter(x => { const k = (x.it.link || x.it.title || ''); if (seen[k]) return false; seen[k] = 1; return true; });
@@ -8630,7 +8670,7 @@
 
         // ---- Check for updates: silently refreshes caches & service worker, then shows Updated ----
         // Keep APP_BUILD equal to the version number in CACHE_NAME inside sw.js
-        const APP_BUILD = 'v126';
+        const APP_BUILD = 'v127';
         function buildNum(v) { return parseInt(String(v || '').replace(/\D/g, ''), 10) || 0; }
         (function () { const el = document.getElementById('appVersionLabel'); if (el) el.textContent = APP_BUILD; })();
 

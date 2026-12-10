@@ -1,4 +1,7 @@
 {
+  "v127": [
+    "News: headlines now come from the GitHub Action, and a new Forex tab shows this week's Forex Factory calendar."
+  ],
   "v126": [
     "Football: real data now comes from a GitHub Action that refreshes every 15 minutes (fixtures with exact kickoff times, standings, team logos for every league incl. the Ethiopian Premier League). Restored the service worker so updates install properly."
   ],
