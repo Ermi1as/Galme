@@ -7143,7 +7143,7 @@
         }
 
         // ---- Network helper with offline cache ----
-        async function evFetchJson(url, cacheKey) {
+        async function evCachedJson(url, cacheKey) {
             const ctl = new AbortController();
             const timer = setTimeout(() => ctl.abort(), 12000);
             try {
@@ -7183,7 +7183,7 @@
             el.innerHTML = `<div class="ev-msg">Loading weather…</div>`;
             const url = `https://api.open-meteo.com/v1/forecast?latitude=${c[1]}&longitude=${c[2]}&current=temperature_2m,apparent_temperature,weather_code&hourly=temperature_2m,weather_code&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto&forecast_days=7`;
             let r;
-            try { r = await evFetchJson(url, 'galmee_wx_' + ci); }
+            try { r = await evCachedJson(url, 'galmee_wx_' + ci); }
             catch (_) { el.innerHTML = `<div class="ev-msg">Weather unavailable. Check your connection.<br><br><button type="button" class="ev-btn" id="evWxRetry">Retry</button></div>`; document.getElementById('evWxRetry').addEventListener('click', evLoadWeather); return; }
             const d = r.data, cur = d.current, h = d.hourly, dy = d.daily;
             const [ico, label] = evWx(cur.weather_code);
@@ -7213,7 +7213,7 @@
             ['Economy', [['BBC Business', 'https://feeds.bbci.co.uk/news/business/rss.xml'], ['CNBC Economy', 'https://search.cnbc.com/rs/search/combinedcms/view.xml?partnerId=wrss01&id=20910258']]],
             ['USA Economy', [['CNBC Economy', 'https://search.cnbc.com/rs/search/combinedcms/view.xml?partnerId=wrss01&id=20910258'], ['MarketWatch', 'https://feeds.content.dowjones.io/public/rss/mw_topstories'], ['Federal Reserve', 'https://www.federalreserve.gov/feeds/press_all.xml']]],
             ['Crypto', [['CoinDesk', 'https://www.coindesk.com/arc/outboundfeeds/rss/'], ['Cointelegraph', 'https://cointelegraph.com/rss'], ['Decrypt', 'https://decrypt.co/feed']]],
-            ['Forex', []]
+            ['Forex', [['FXStreet', 'https://www.fxstreet.com/rss/news'], ['investingLive', 'https://investinglive.com/feed'], ['Investing.com', 'https://www.investing.com/rss/news_1.rss']]]
         ];
         const EV_NEWS_KEYS = ['latest', 'economy', 'usa', 'crypto', 'forex'];
         function evAgo(ms) {
@@ -7222,12 +7222,65 @@
             if (m < 1440) return Math.round(m / 60) + ' h ago';
             return Math.round(m / 1440) + ' d ago';
         }
-        function evRenderForex(el, chips, file) {
-            const list = ((file && file.items) || []).slice().sort((a, b) => a.ts - b.ts);
-            if (!list.length) {
-                el.innerHTML = chips + '<div class="ev-msg">Forex calendar not downloaded yet.</div>';
-                return;
+        // One RSS feed -> [{it:{title,link,thumbnail}, ts}]. Tries rss2json, then reads the raw XML through public relays.
+        async function evRss(url) {
+            try {
+                const r = await evCachedJson('https://api.rss2json.com/v1/api.json?rss_url=' + encodeURIComponent(url), 'galmee_news_' + url);
+                const list = (r.data && r.data.items) || [];
+                if (list.length) {
+                    return { stale: r.stale, items: list.map(it => {
+                        const ts = Date.parse(String(it.pubDate || '').replace(' ', 'T') + 'Z');
+                        return { it: { title: it.title, link: it.link, thumbnail: it.thumbnail || (it.enclosure && it.enclosure.link) || '' }, ts: Number.isFinite(ts) ? ts : 0 };
+                    }) };
+                }
+            } catch (e) {}
+            let last = new Error('no feed');
+            for (const mk of [u => u].concat(EV_PROXIES)) {
+                try {
+                    const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 9000);
+                    let txt;
+                    try {
+                        const res = await fetch(mk(url), { signal: ctl.signal });
+                        if (!res.ok) throw new Error('HTTP ' + res.status);
+                        txt = await res.text();
+                    } finally { clearTimeout(timer); }
+                    const doc = new DOMParser().parseFromString(txt, 'text/xml');
+                    const out = [];
+                    doc.querySelectorAll('item, entry').forEach(n => {
+                        const o = { title: '', link: '', ts: 0, img: '' };
+                        Array.from(n.children).forEach(c => {
+                            const nm = c.localName, t = (c.textContent || '').trim();
+                            if (nm === 'title') o.title = t;
+                            else if (nm === 'link') o.link = o.link || t || c.getAttribute('href') || '';
+                            else if (/^(pubDate|published|updated|date)$/.test(nm)) o.ts = o.ts || Date.parse(t) || 0;
+                            else if (/^(thumbnail|content|enclosure)$/.test(nm) && c.getAttribute('url') && !/video|audio/.test(c.getAttribute('type') || '')) o.img = o.img || c.getAttribute('url');
+                        });
+                        if (o.title && /^https?:/i.test(o.link)) out.push({ it: { title: o.title, link: o.link, thumbnail: o.img }, ts: o.ts });
+                    });
+                    if (out.length) return { stale: false, items: out.slice(0, 20) };
+                } catch (e) { last = e; }
             }
+            throw last;
+        }
+        // Forex Factory weekly calendar: live first (direct, then relays), then last saved copy, then the GitHub file
+        async function evForexCalendar() {
+            let list = null, stale = false, updated = Date.now();
+            try {
+                const raw = await evGetJson('https://nfs.faireconomy.media/ff_calendar_thisweek.json', 10000);
+                list = raw.map(e => ({ title: e.title || '', cur: e.country || '', ts: Date.parse(e.date || '') || 0, impact: e.impact || '', forecast: e.forecast || '', previous: e.previous || '' })).filter(e => e.ts);
+                if (list.length) { try { localStorage.setItem('galmee_ff_cal', JSON.stringify({ t: Date.now(), list })); } catch (_) {} }
+            } catch (e) {}
+            if (!list || !list.length) {
+                try { const c = JSON.parse(localStorage.getItem('galmee_ff_cal') || 'null'); if (c && c.list && c.list.length) { list = c.list; stale = true; updated = c.t; } } catch (_) {}
+            }
+            if (!list || !list.length) {
+                try {
+                    const res = await fetch('./data/news/forex.json', { cache: 'no-store' });
+                    if (res.ok) { const f = await res.json(); if (f.items && f.items.length) { list = f.items; stale = true; updated = f.updated; } }
+                } catch (_) {}
+            }
+            if (!list || !list.length) return '';
+            list = list.slice().sort((a, b) => a.ts - b.ts);
             const colors = { High: '#d32f2f', Medium: '#f57c00', Low: '#e0b400' };
             let day = '', body = '';
             list.forEach(e => {
@@ -7239,12 +7292,12 @@
                 const time = d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
                 body += `<div class="ev-news"><span style="width:10px;height:10px;border-radius:3px;margin-top:4px;flex-shrink:0;background:${colors[e.impact] || '#9e9e9e'}"></span><div><b>${escapeHtml(e.cur)} &middot; ${escapeHtml(e.title)}</b><small>${time}${e.forecast ? ' &middot; Forecast ' + escapeHtml(e.forecast) : ''}${e.previous ? ' &middot; Previous ' + escapeHtml(e.previous) : ''}</small></div></div>`;
             });
-            el.innerHTML = chips + `<div class="ev-hint">Forex Factory, this week &middot; updated ${evAgo(file.updated)}</div>` + body + '</div>';
+            return `<div class="ev-hint">Economic calendar (Forex Factory), this week &middot; ${stale ? 'last saved ' + evAgo(updated) : 'live'}</div>` + body + '</div>';
         }
         async function evLoadNews(si) {
             const s = evState(), el = document.getElementById('evp-news');
             s.newsCat = si; s.newsT = Date.now();
-            const cat = EV_NEWS[si];
+            const cat = EV_NEWS[si], key = EV_NEWS_KEYS[si], isFx = key === 'forex';
             const chips = `<div class="ev-tabs">${EV_NEWS.map((n, i) => `<button type="button" class="ev-tab${i === si ? ' active' : ''}" data-ns="${i}">${n[0]}</button>`).join('')}<button type="button" class="ev-tab" id="evNewsRefresh">&#8635; Refresh</button></div>`;
             el.innerHTML = chips + `<div class="ev-msg">Loading ${escapeHtml(cat[0])} news…</div>`;
             const bind = () => {
@@ -7252,52 +7305,45 @@
                 document.getElementById('evNewsRefresh').addEventListener('click', () => evLoadNews(si));
             };
             bind();
-            const key = EV_NEWS_KEYS[si];
+            const calP = isFx ? evForexCalendar().catch(() => '') : Promise.resolve('');
             let items = [], stale = false, file = null;
-            try {
-                const res = await fetch('./data/news/' + key + '.json', { cache: 'no-store' });
-                if (res.ok) file = await res.json();
-            } catch (e) {}
-            if (key === 'forex') {
-                if (evState().pane !== 'news' || evState().newsCat !== si) return;
-                evRenderForex(el, chips, file);
-                bind();
-                return;
+            if (!isFx) {
+                try {
+                    const res = await fetch('./data/news/' + key + '.json', { cache: 'no-store' });
+                    if (res.ok) file = await res.json();
+                } catch (e) {}
             }
+            const fromFile = f => f.items.map(x => ({ it: { title: x.title, link: x.link, thumbnail: x.img }, src: x.src, ts: x.ts }));
             if (file && file.items && file.items.length && Date.now() - file.updated < 10800000) {
-                items = file.items.map(x => ({ it: { title: x.title, link: x.link, thumbnail: x.img }, src: x.src, ts: x.ts }));
+                items = fromFile(file);
             } else {
-                const results = await Promise.allSettled(cat[1].map(f => evFetchJson('https://api.rss2json.com/v1/api.json?rss_url=' + encodeURIComponent(f[1]), 'galmee_news_' + f[1])));
+                const results = await Promise.allSettled(cat[1].map(f => evRss(f[1])));
                 results.forEach((r, i) => {
                     if (r.status !== 'fulfilled') return;
                     if (r.value.stale) stale = true;
-                    ((r.value.data && r.value.data.items) || []).forEach(it => {
-                        const ts = Date.parse(String(it.pubDate || '').replace(' ', 'T') + 'Z');
-                        items.push({ it, src: cat[1][i][0], ts: Number.isFinite(ts) ? ts : 0 });
-                    });
+                    r.value.items.forEach(x => items.push({ it: x.it, src: cat[1][i][0], ts: x.ts }));
                 });
-                if (!items.length && file && file.items) {
-                    stale = true;
-                    items = file.items.map(x => ({ it: { title: x.title, link: x.link, thumbnail: x.img }, src: x.src, ts: x.ts }));
-                }
+                if (!items.length && file && file.items) { stale = true; items = fromFile(file); }
             }
+            const cal = await calP;
             if (evState().pane !== 'news' || evState().newsCat !== si) return;
             const seen = {};
             items = items.filter(x => { const k = (x.it.link || x.it.title || ''); if (seen[k]) return false; seen[k] = 1; return true; });
             items.sort((a, b) => b.ts - a.ts);
             items = items.slice(0, 30);
-            if (!items.length) {
+            if (!items.length && !cal) {
                 el.innerHTML = chips + `<div class="ev-msg">News unavailable right now.<br><br><button type="button" class="ev-btn" id="evNewsRetry">Retry</button></div>`;
                 bind();
                 document.getElementById('evNewsRetry').addEventListener('click', () => evLoadNews(si));
                 return;
             }
-            el.innerHTML = chips + `<div class="ev-card">${stale ? '<div class="ev-hint" style="margin:0 0 6px;">Some sources are offline, showing last saved headlines.</div>' : ''}` + items.map(x => {
+            const list = items.length ? `<div class="ev-card">${stale ? '<div class="ev-hint" style="margin:0 0 6px;">Some sources are offline, showing last saved headlines.</div>' : ''}` + items.map(x => {
                 const it = x.it;
-                const img = it.thumbnail || (it.enclosure && it.enclosure.link) || '';
+                const img = it.thumbnail || '';
                 const safeLink = /^https?:\/\//i.test(it.link || '') ? it.link : '#';
                 return `<a class="ev-news" href="${escapeHtml(safeLink)}" target="_blank" rel="noopener noreferrer">${/^https?:\/\//i.test(img) ? `<img src="${escapeHtml(img)}" alt="" loading="lazy">` : ''}<div><b>${escapeHtml(it.title || '')}</b><small>${escapeHtml(x.src)}${x.ts ? ' &middot; ' + evAgo(x.ts) : ''}</small></div></a>`;
-            }).join('') + `</div>`;
+            }).join('') + `</div>` : (isFx ? '<div class="ev-msg">Forex headlines unavailable right now. Tap Refresh to retry.</div>' : '');
+            el.innerHTML = chips + list + cal;
             bind();
         }
 
@@ -8670,7 +8716,7 @@
 
         // ---- Check for updates: silently refreshes caches & service worker, then shows Updated ----
         // Keep APP_BUILD equal to the version number in CACHE_NAME inside sw.js
-        const APP_BUILD = 'v127';
+        const APP_BUILD = 'v128';
         function buildNum(v) { return parseInt(String(v || '').replace(/\D/g, ''), 10) || 0; }
         (function () { const el = document.getElementById('appVersionLabel'); if (el) el.textContent = APP_BUILD; })();
 

@@ -1,4 +1,7 @@
 {
+  "v128": [
+    "News fixed: a duplicate helper function made every news request time out at once. Forex tab now shows live Forex headlines (FXStreet, investingLive, Investing.com) plus the Forex Factory weekly calendar, fetched directly by the app with backup relays, so it no longer depends on the GitHub Action."
+  ],
   "v127": [
     "News: headlines now come from the GitHub Action, and a new Forex tab shows this week's Forex Factory calendar."
   ],

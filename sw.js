@@ -1,4 +1,4 @@
-const CACHE_NAME = 'bookkeeping-ledger-v127';
+const CACHE_NAME = 'bookkeeping-ledger-v128';
 const ASSETS = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', (e) => {
