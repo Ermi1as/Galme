@@ -7668,6 +7668,26 @@
                 return evFillLogos(lg, evWindow(await evGather(P, 25000, 18000), from, to), 'hl', 'al');
             });
         }
+        // Ethiopian Premier League: the free table sources only return the top 5, so every club is listed here.
+        // To change the league's teams, edit this list: [display name, ...other spellings the sources use]
+        const EV_ETH_TEAMS = [
+            ['Bahir Dar Kenema', 'Bahir Dar City', 'Bahirdar Kenema'], ['Mechal', 'Defence', 'Defense Force', 'Mekelakeya'], ['Negelle Arsi', 'Negele Arsii', 'Negele Arsi'],
+            ['CBE SA', 'Commercial Bank', 'Banks'], ['Wolaitta Dicha', 'Welayta Dicha', 'Wolayta Dicha'], ['Halaba City', 'Halaba Kenema'],
+            ['Ethiopia Medhin', 'Ethiopian Medhin'], ['EEPCO', 'Ethiopian Electric', 'Ethiopia Electric'], ['Saint George', 'St George', 'Kidus Giorgis'],
+            ['Adama City', 'Adama Kenema'], ['Hawassa City', 'Awassa City', 'Hawassa Kenema'], ['Sheger City', 'Sheger Ketema'],
+            ['Hadiya Hossana', 'Hadiya Hosaena', 'Hadiya Hosana'], ['Ethiopian Coffee', 'Ethiopia Bunna', 'Ethiopia Coffee'], ['Fasil Kenema', 'Fasil City', 'Fasil Ketema'],
+            ['Sidama Bunna', 'Sidama Coffee'], ['Welwalo Adigrat University', 'Welwalo A. Univ', 'Welwalo Adigrat', 'Welwalo'], ['Gamo Chencha', 'Gamo Chencha City']
+        ];
+        function evEthMerge(lg, rows) {
+            if (lg[1] !== 'eth.1') return rows;
+            const norm = x => String(x || '').toLowerCase().replace(/[^a-z]/g, '');
+            const idx = name => { const n = norm(name); return EV_ETH_TEAMS.findIndex(t => t.some(a => norm(a) === n)); };
+            const have = new Set(rows.map(r => idx(r.team)).filter(i => i >= 0));
+            const extra = EV_ETH_TEAMS.map((t, i) => i).filter(i => !have.has(i))
+                .map(i => ({ team: EV_ETH_TEAMS[i][0], logo: '', p: '-', w: '-', d: '-', l: '-', gd: '-', pts: '-' }))
+                .sort((a, b) => a.team.localeCompare(b.team));
+            return rows.concat(extra).map((r, k) => Object.assign({}, r, { rank: k + 1 }));
+        }
         function evStandings(lg) {
             const P = [];
             if (!EV_NO_ESPN[lg[1]]) P.push(['ESPN', async () => {
@@ -7703,9 +7723,9 @@
             }]);
             return evTry('galmee_st6_' + lg[1], async () => {
                 let sv = null; try { sv = await evServer(lg); } catch (_) {}
-                if (sv && sv.standings && sv.standings.length && Date.now() - sv.generated < 6 * 36e5) return evFillLogos(lg, sv.standings, 'logo', null);
+                if (sv && sv.standings && sv.standings.length && Date.now() - sv.generated < 6 * 36e5) return evFillLogos(lg, evEthMerge(lg, sv.standings), 'logo', null);
                 if (sv && sv.standings && sv.standings.length) P.unshift(['Server', async () => sv.standings]);
-                return evFillLogos(lg, await evRace(P), 'logo', null);
+                return evFillLogos(lg, evEthMerge(lg, await evRace(P)), 'logo', null);
             });
         }
 
@@ -8716,7 +8736,7 @@
 
         // ---- Check for updates: silently refreshes caches & service worker, then shows Updated ----
         // Keep APP_BUILD equal to the version number in CACHE_NAME inside sw.js
-        const APP_BUILD = 'v128';
+        const APP_BUILD = 'v129';
         function buildNum(v) { return parseInt(String(v || '').replace(/\D/g, ''), 10) || 0; }
         (function () { const el = document.getElementById('appVersionLabel'); if (el) el.textContent = APP_BUILD; })();
 

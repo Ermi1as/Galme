@@ -1,4 +1,7 @@
 {
+  "v129": [
+    "Ethiopian Premier League standings now list all 18 clubs (the free data sources only returned the top 5). Clubs without table data yet show a dash. The club list is in EV_ETH_TEAMS."
+  ],
   "v128": [
     "News fixed: a duplicate helper function made every news request time out at once. Forex tab now shows live Forex headlines (FXStreet, investingLive, Investing.com) plus the Forex Factory weekly calendar, fetched directly by the app with backup relays, so it no longer depends on the GitHub Action."
   ],
