@@ -7512,7 +7512,7 @@
             return { t: Date.parse(e.date), home: (h.team && h.team.displayName) || '', away: (a.team && a.team.displayName) || '', hl: evEspnLogo(h.team), al: evEspnLogo(a.team), hs: h.score, as: a.score, state: st.state || 'pre', detail: st.shortDetail || st.description || '', clock: (e.status && e.status.displayClock) || '', rel: true };
         }
         // ---- merging several sources so every match gets a time and logos ----
-        const EV_STOP = new Set(['fc', 'afc', 'cf', 'ud', 'sc', 'ssc', 'us', 'ac', 'as', 'calcio', 'club', 'cd', 'rcd', 'rc', 'sd', 'sv', 'vfb', 'vfl', 'tsg', 'fsv', 'bsc', 'the', 'and', 'united', 'city', 'town', 'albion', 'rovers', 'county', 'wanderers', 'hotspur']);
+        const EV_STOP = new Set(['fc', 'afc', 'cf', 'ud', 'sc', 'ssc', 'us', 'ac', 'as', 'calcio', 'club', 'cd', 'rcd', 'rc', 'sd', 'sv', 'vfb', 'vfl', 'tsg', 'fsv', 'bsc', 'the', 'and', 'united', 'city', 'town', 'albion', 'rovers', 'county', 'wanderers', 'hotspur', 'kenema', 'ketema']);
         function evTokens(n) {
             const w = String(n || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim().split(' ').filter(Boolean);
             const t = w.filter(x => x.length >= 3 && !EV_STOP.has(x));
@@ -7671,22 +7671,81 @@
         // Ethiopian Premier League: the free table sources only return the top 5, so every club is listed here.
         // To change the league's teams, edit this list: [display name, ...other spellings the sources use]
         const EV_ETH_TEAMS = [
-            ['Bahir Dar Kenema', 'Bahir Dar City', 'Bahirdar Kenema'], ['Mechal', 'Defence', 'Defense Force', 'Mekelakeya'], ['Negelle Arsi', 'Negele Arsii', 'Negele Arsi'],
-            ['CBE SA', 'Commercial Bank', 'Banks'], ['Wolaitta Dicha', 'Welayta Dicha', 'Wolayta Dicha'], ['Halaba City', 'Halaba Kenema'],
-            ['Ethiopia Medhin', 'Ethiopian Medhin'], ['EEPCO', 'Ethiopian Electric', 'Ethiopia Electric'], ['Saint George', 'St George', 'Kidus Giorgis'],
-            ['Adama City', 'Adama Kenema'], ['Hawassa City', 'Awassa City', 'Hawassa Kenema'], ['Sheger City', 'Sheger Ketema'],
-            ['Hadiya Hossana', 'Hadiya Hosaena', 'Hadiya Hosana'], ['Ethiopian Coffee', 'Ethiopia Bunna', 'Ethiopia Coffee'], ['Fasil Kenema', 'Fasil City', 'Fasil Ketema'],
-            ['Sidama Bunna', 'Sidama Coffee'], ['Welwalo Adigrat University', 'Welwalo A. Univ', 'Welwalo Adigrat', 'Welwalo'], ['Gamo Chencha', 'Gamo Chencha City']
+            ['Bahir Dar Kenema', 'Bahir Dar City', 'Bahirdar Kenema', 'Bahir Dar Kenema FC', 'Bahardar'], ['Mechal', 'Defence', 'Defense Force', 'Mekelakeya', 'Mechal SC'], ['Negelle Arsi', 'Negele Arsii', 'Negele Arsi', 'Negele Arsi FC', 'Negelle Arsi FC'],
+            ['CBE SA', 'Commercial Bank', 'Banks', 'Ethiopia Nigd Bank', 'CBE'], ['Wolaitta Dicha', 'Welayta Dicha', 'Wolayta Dicha'], ['Halaba City', 'Halaba Kenema', 'Halaba Ketema'],
+            ['Ethiopia Medhin', 'Ethiopian Medhin'], ['EEPCO', 'Ethiopian Electric', 'Ethiopia Electric', 'Ethio Electric', 'Ethio Electric SC', 'Mebrat Hayl'], ['Saint George', 'St George', 'Kidus Giorgis', 'Saint George SC'],
+            ['Adama City', 'Adama Kenema', 'Adama City FC', 'Adama Ketema'], ['Hawassa City', 'Awassa City', 'Hawassa Kenema', 'Awassa City FC', 'Awassa Kenema'], ['Sheger City', 'Sheger Ketema'],
+            ['Hadiya Hossana', 'Hadiya Hosaena', 'Hadiya Hosana', 'Hadiya Hossana FC'], ['Ethiopian Coffee', 'Ethiopia Bunna', 'Ethiopia Coffee', 'Ethiopian Coffee SC'], ['Fasil Kenema', 'Fasil City', 'Fasil Ketema', 'Fasil Kenema SC'],
+            ['Sidama Bunna', 'Sidama Coffee', 'Sidama Coffee SC'], ['Welwalo Adigrat University', 'Welwalo A. Univ', 'Welwalo Adigrat', 'Welwalo', 'Welwalo Adigrat UFC'], ['Gamo Chencha', 'Gamo Chencha City']
         ];
+        // Built-in backup of data/football/eth-table.json. To update the standings edit that file, not this code.
+        const EV_ETH_DATE = '10 Dec 2026';
+        const EV_ETH_TABLE = {
+            'Bahir Dar Kenema': [8, 4, 3, 1, 12, 6],
+            'Mechal': [8, 4, 3, 1, 8, 3],
+            'Negelle Arsi': [8, 4, 3, 1, 9, 5],
+            'CBE SA': [8, 4, 2, 2, 6, 6],
+            'Wolaitta Dicha': [8, 3, 3, 2, 12, 6],
+            'Adama City': [8, 3, 3, 2, 7, 4],
+            'Saint George': [8, 2, 5, 1, 9, 7],
+            'Sheger City': [8, 3, 2, 3, 7, 7],
+            'EEPCO': [8, 3, 2, 3, 4, 4],
+            'Ethiopian Coffee': [8, 3, 2, 3, 6, 8],
+            'Sidama Bunna': [5, 3, 1, 1, 5, 2],
+            'Halaba City': [8, 2, 4, 2, 7, 12],
+            'Ethiopia Medhin': [7, 2, 2, 3, 9, 11],
+            'Welwalo Adigrat University': [6, 1, 3, 2, 4, 5],
+            'Hawassa City': [7, 1, 3, 3, 6, 9],
+            'Hadiya Hossana': [7, 1, 2, 4, 4, 8],
+            'Fasil Kenema': [7, 0, 4, 3, 5, 9],
+            'Gamo Chencha': [7, 0, 1, 6, 1, 9]
+        };
+        let evEthFile = null, evEthProblem = '';
+        try { evEthFile = JSON.parse(localStorage.getItem('galmee_ethfile') || 'null'); } catch (_) {}
+        async function evEthLoad() {
+            try {
+                const d = await evFetchJson('./data/football/eth-table.json?_=' + Date.now(), 6000);
+                if (!d || !d.table) throw new Error('no table');
+                evEthFile = d; evEthProblem = '';
+                try { localStorage.setItem('galmee_ethfile', JSON.stringify(d)); } catch (_) {}
+            } catch (_) { evEthProblem = 'eth-table.json could not be read; showing the last saved copy.'; }
+        }
+        // saved table plus the "Home 2-1 Away" lines added after it
+        function evEthTable() {
+            const norm = x => String(x || '').toLowerCase().replace(/[^a-z]/g, '');
+            const find = name => EV_ETH_TEAMS.find(t => t.some(a => norm(a) === norm(name)));
+            const T = {}, src = (evEthFile && evEthFile.table) || EV_ETH_TABLE, seen = new Set(), bad = [];
+            EV_ETH_TEAMS.forEach(t => { T[t[0]] = (src[t[0]] || [0, 0, 0, 0, 0, 0]).map(Number); });
+            ((evEthFile && evEthFile.results) || []).forEach(line => {
+                const m = /^\s*(.+?)\s+(\d+)\s*-\s*(\d+)\s+(.+?)\s*$/.exec(String(line));
+                const h = m && find(m[1]), a = m && find(m[4]);
+                if (!h || !a || h === a) { bad.push(line); return; }
+                const key = h[0] + '|' + a[0]; if (seen.has(key)) return; seen.add(key); // same line typed twice
+                [[h[0], +m[2], +m[3]], [a[0], +m[3], +m[2]]].forEach(([n, gf, ga]) => {
+                    const r = T[n]; r[0]++; r[gf > ga ? 1 : gf === ga ? 2 : 3]++; r[4] += gf; r[5] += ga;
+                });
+            });
+            return { T, bad };
+        }
+        function evEthNote() {
+            const bad = evEthTable().bad;
+            return 'Saved results as of ' + ((evEthFile && evEthFile.asOf) || EV_ETH_DATE) + '.' + (evEthProblem ? ' ' + evEthProblem : '') + (bad.length ? ' Check these lines: ' + bad.join('; ') : '');
+        }
         function evEthMerge(lg, rows) {
             if (lg[1] !== 'eth.1') return rows;
             const norm = x => String(x || '').toLowerCase().replace(/[^a-z]/g, '');
             const idx = name => { const n = norm(name); return EV_ETH_TEAMS.findIndex(t => t.some(a => norm(a) === n)); };
-            const have = new Set(rows.map(r => idx(r.team)).filter(i => i >= 0));
-            const extra = EV_ETH_TEAMS.map((t, i) => i).filter(i => !have.has(i))
-                .map(i => ({ team: EV_ETH_TEAMS[i][0], logo: '', p: '-', w: '-', d: '-', l: '-', gd: '-', pts: '-' }))
-                .sort((a, b) => a.team.localeCompare(b.team));
-            return rows.concat(extra).map((r, k) => Object.assign({}, r, { rank: k + 1 }));
+            const T = evEthTable().T;
+            return EV_ETH_TEAMS.map((names, i) => {
+                const team = names[0], live = (rows || []).find(r => idx(r.team) === i);
+                const [p, w, d, l, gf, ga] = T[team];
+                // a live row is used only when it is at least as up to date as the saved table
+                const row = live && Number(live.p) >= p
+                    ? { p: live.p, w: live.w, d: live.d, l: live.l, gd: live.gd, pts: live.pts }
+                    : { p, w, d, l, gd: gf - ga, pts: w * 3 + d };
+                return Object.assign(row, { team, logo: (live && live.logo) || '', gf });
+            }).sort((a, b) => (b.pts - a.pts) || (b.gd - a.gd) || (b.gf - a.gf) || a.team.localeCompare(b.team))
+                .map((r, k) => Object.assign(r, { rank: k + 1 }));
         }
         function evStandings(lg) {
             const P = [];
@@ -7721,11 +7780,13 @@
                 });
                 return Object.values(T).map(r => Object.assign(r, { gd: r.gf - r.ga })).sort((a, b) => b.pts - a.pts || b.gd - a.gd || b.gf - a.gf).map((r, i) => Object.assign(r, { rank: i + 1 }));
             }]);
-            return evTry('galmee_st6_' + lg[1], async () => {
+            return evTry('galmee_st7_' + lg[1], async () => {
+                if (lg[1] === 'eth.1') await evEthLoad();
                 let sv = null; try { sv = await evServer(lg); } catch (_) {}
                 if (sv && sv.standings && sv.standings.length && Date.now() - sv.generated < 6 * 36e5) return evFillLogos(lg, evEthMerge(lg, sv.standings), 'logo', null);
                 if (sv && sv.standings && sv.standings.length) P.unshift(['Server', async () => sv.standings]);
-                return evFillLogos(lg, evEthMerge(lg, await evRace(P)), 'logo', null);
+                const live = lg[1] === 'eth.1' ? await evRace(P).catch(() => []) : await evRace(P);
+                return evFillLogos(lg, evEthMerge(lg, live), 'logo', null);
             });
         }
 
@@ -7796,10 +7857,10 @@
             const body = document.getElementById('evLgBody'), lg = EV_LEAGUES[i];
             const alive = () => { const s = evState(); return s.pane === 'football' && s.league === i && s.lgTab === tab && document.getElementById('evLgBody') === body; };
             const msg = (m, retry) => { if (alive()) { body.innerHTML = `<div class="ev-msg">${m}${retry ? '<br><br><button type="button" class="ev-btn" id="evLgRetry">Retry</button>' : ''}</div>`; const b = document.getElementById('evLgRetry'); if (b) b.addEventListener('click', evRenderFootball); } };
-            const draw = (d, n) => (tab === 'standings' ? evDrawStandings : evDrawSchedule)(body, d, n);
+            const draw = (d, n) => (tab === 'standings' ? evDrawStandings : evDrawSchedule)(body, d, n || (tab === 'standings' && lg[1] === 'eth.1' ? evEthNote() : n));
             // show the last saved copy instantly, then refresh in the background
             let cached = null;
-            try { const c = JSON.parse(localStorage.getItem((tab === 'standings' ? 'galmee_st6_' : 'galmee_fx12_') + lg[1]) || 'null'); if (c && c.data && c.data.length) cached = c.data; } catch (_) {}
+            try { const c = JSON.parse(localStorage.getItem((tab === 'standings' ? 'galmee_st7_' : 'galmee_fx12_') + lg[1]) || 'null'); if (c && c.data && c.data.length) cached = c.data; } catch (_) {}
             if (cached) draw(cached, 'Updating…');
             try {
                 const r = await (tab === 'standings' ? evStandings(lg) : evSchedule(lg));
@@ -8736,7 +8797,7 @@
 
         // ---- Check for updates: silently refreshes caches & service worker, then shows Updated ----
         // Keep APP_BUILD equal to the version number in CACHE_NAME inside sw.js
-        const APP_BUILD = 'v129';
+        const APP_BUILD = 'v131';
         function buildNum(v) { return parseInt(String(v || '').replace(/\D/g, ''), 10) || 0; }
         (function () { const el = document.getElementById('appVersionLabel'); if (el) el.textContent = APP_BUILD; })();
 

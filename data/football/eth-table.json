@@ -1,0 +1,24 @@
+{
+  "asOf": "10 Dec 2026",
+  "table": {
+    "Bahir Dar Kenema": [8, 4, 3, 1, 12, 6],
+    "Mechal": [8, 4, 3, 1, 8, 3],
+    "Negelle Arsi": [8, 4, 3, 1, 9, 5],
+    "CBE SA": [8, 4, 2, 2, 6, 6],
+    "Wolaitta Dicha": [8, 3, 3, 2, 12, 6],
+    "Adama City": [8, 3, 3, 2, 7, 4],
+    "Saint George": [8, 2, 5, 1, 9, 7],
+    "Sheger City": [8, 3, 2, 3, 7, 7],
+    "EEPCO": [8, 3, 2, 3, 4, 4],
+    "Ethiopian Coffee": [8, 3, 2, 3, 6, 8],
+    "Sidama Bunna": [5, 3, 1, 1, 5, 2],
+    "Halaba City": [8, 2, 4, 2, 7, 12],
+    "Ethiopia Medhin": [7, 2, 2, 3, 9, 11],
+    "Welwalo Adigrat University": [6, 1, 3, 2, 4, 5],
+    "Hawassa City": [7, 1, 3, 3, 6, 9],
+    "Hadiya Hossana": [7, 1, 2, 4, 4, 8],
+    "Fasil Kenema": [7, 0, 4, 3, 5, 9],
+    "Gamo Chencha": [7, 0, 1, 6, 1, 9]
+  },
+  "results": []
+}
