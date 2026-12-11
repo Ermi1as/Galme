@@ -1931,7 +1931,9 @@
         .fx-s small.fx-dt { font-size: 0.6rem; font-weight: 700; white-space: nowrap; }
         .fx-tn { display: flex; align-items: center; gap: 8px; font-weight: 700; }
         .fx-tn img { width: 22px; height: 22px; }
-    </style>
+    .ev-crest{display:inline-flex;}
+.fx-tn .ev-ini{display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;border-radius:50%;color:#fff;font-size:8px;font-weight:700;flex:none;}
+</style>
     <style>
         /* ===== Balance card: liquid glass ===== */
         .hero-card {
@@ -7810,7 +7812,19 @@
             evLoadLeague(s.league, s.lgTab);
         }
         function evNote() { return evFbNotes ? '<br><small>' + escapeHtml(evFbNotes) + '</small>' : ''; }
-        function evTeamImg(u) { return /^https?:\/\//i.test(u || '') ? `<img src="${escapeHtml(u)}" alt="" loading="lazy" onerror="this.style.visibility='hidden'">` : '<img alt="" style="visibility:hidden">'; }
+        function evInitials(name) {
+            const w = String(name).split(/\s+/).filter(Boolean);
+            const t = w.length > 1 ? w[0][0] + w[1][0] : String(name).slice(0, 2);
+            const h = Array.from(String(name)).reduce((n, c) => (n * 31 + c.charCodeAt(0)) % 360, 7);
+            return `<span class="ev-ini" style="background:hsl(${h},55%,38%)">${escapeHtml(t.toUpperCase())}</span>`;
+        }
+        function evTeamImg(u, name) {
+            const ok = /^(https?:\/\/|(\.\/)?data\/)/i.test(u || '');
+            const none = name ? evInitials(name) : '<img alt="" style="visibility:hidden">';
+            if (!ok) return none;
+            const fail = name ? `this.outerHTML=decodeURIComponent('${encodeURIComponent(none).replace(/'/g, '%27')}')` : "this.style.visibility='hidden'";
+            return `<img src="${escapeHtml(u)}" alt="" loading="lazy" onerror="${escapeHtml(fail)}">`;
+        }
         function evDateLbl(iso) {
             const wd = EV_DAYS[isoWeekday(iso)].slice(0, 3);
             if (settings.ethCal) { const e = isoToEthiopian(iso); return `${wd} ${ETH_MONTHS[e.month - 1]} ${e.day}`; }
@@ -7849,9 +7863,56 @@
             clearTimeout(window.__fxT); // live matches: refresh every minute while this list is open
             if (list.some(m => m.state === 'in')) window.__fxT = setTimeout(() => { if (document.getElementById('evLgBody') === body) evRenderFootball(); }, 60000);
         }
+        // ---- Ethiopian club logos: eth-table.json "logos" first, then TheSportsDB, then Wikipedia ----
+        let evEthFound = {};
+        try { evEthFound = JSON.parse(localStorage.getItem('galmee_ethlogos') || '{}'); } catch (_) {}
+        function evEthLogo(team) {
+            const own = evEthFile && evEthFile.logos && evEthFile.logos[team];
+            return own || (evEthFound[team] && evEthFound[team].url) || '';
+        }
+        async function evEthSearchLogo(names) {
+            const norm = x => String(x || '').replace(/\(.*?\)/g, '').replace(/\./g, '').toLowerCase().replace(/\b(fc|sc|football club|sports club)\b/g, '').replace(/[^a-z]/g, '');
+            const wanted = new Set(names.map(norm));
+            const get = async url => { const r = await fetch(url, { signal: AbortSignal.timeout(7000) }); if (!r.ok) throw new Error(r.status); return r.json(); };
+            let failed = false;
+            for (const n of names.slice(0, 2)) {
+                try {
+                    const d = await get('https://www.thesportsdb.com/api/v1/json/3/searchteams.php?t=' + encodeURIComponent(n));
+                    const t = (d.teams || []).find(x => x.strSport === 'Soccer' && x.strCountry === 'Ethiopia');
+                    if (t && (t.strBadge || t.strTeamBadge)) return t.strBadge || t.strTeamBadge;
+                } catch (_) { failed = true; }
+            }
+            try {
+                const d = await get('https://en.wikipedia.org/w/api.php?action=query&format=json&origin=*&prop=pageimages&piprop=thumbnail&pithumbsize=96&pilicense=any&generator=search&gsrlimit=5&gsrsearch=' + encodeURIComponent(names[0] + ' Ethiopia football club'));
+                // only accept a page whose title is this club, so no other club's picture is used
+                const page = Object.values((d.query && d.query.pages) || {}).find(p => wanted.has(norm(p.title)) && p.thumbnail);
+                if (page) return page.thumbnail.source;
+            } catch (_) { failed = true; }
+            return failed ? null : '';
+        }
+        let evEthFinding = false;
+        async function evEthFindLogos(body, rows) {
+            if (evEthFinding) return;
+            evEthFinding = true;
+            try {
+                for (const row of rows) {
+                    const names = EV_ETH_TEAMS.find(t => t[0] === row.team);
+                    if (!names || evEthLogo(row.team) || row.logo) continue;
+                    const old = evEthFound[row.team];
+                    if (old && Date.now() - old.t < 864e5) continue; // not found today: try again tomorrow
+                    const url = await evEthSearchLogo(names);
+                    if (url === null) continue; // offline or blocked: try next time
+                    evEthFound[row.team] = { url, t: Date.now() };
+                    try { localStorage.setItem('galmee_ethlogos', JSON.stringify(evEthFound)); } catch (_) {}
+                    const el = Array.from(document.querySelectorAll('.ev-crest[data-team]')).find(e => e.dataset.team === row.team);
+                    if (url && el) el.innerHTML = evTeamImg(url, row.team);
+                }
+            } finally { evEthFinding = false; }
+        }
         function evDrawStandings(body, rows, note) {
             body.innerHTML = `<div class="ev-card" style="padding:8px 10px;overflow-x:auto;">${note ? `<div class="ev-hint" style="margin:0 0 6px;">${escapeHtml(note)}</div>` : ''}<table class="ev-tbl"><tr><th>#</th><th class="t">Team</th><th>P</th><th>W</th><th>D</th><th>L</th><th>GD</th><th>Pts</th></tr>` +
-                rows.map((t, k) => `<tr><td>${escapeHtml(t.rank || k + 1)}</td><td class="t"><span class="fx-tn">${evTeamImg(t.logo)}${escapeHtml(t.team)}</span></td><td>${escapeHtml(t.p ?? '')}</td><td>${escapeHtml(t.w ?? '')}</td><td>${escapeHtml(t.d ?? '')}</td><td>${escapeHtml(t.l ?? '')}</td><td>${escapeHtml(t.gd ?? '')}</td><td><b>${escapeHtml(t.pts ?? '')}</b></td></tr>`).join('') + `</table></div>`;
+                rows.map((t, k) => `<tr><td>${escapeHtml(t.rank || k + 1)}</td><td class="t"><span class="fx-tn"><span class="ev-crest" data-team="${escapeHtml(t.team)}">${evTeamImg(evEthLogo(t.team) || t.logo, t.team)}</span>${escapeHtml(t.team)}</span></td><td>${escapeHtml(t.p ?? '')}</td><td>${escapeHtml(t.w ?? '')}</td><td>${escapeHtml(t.d ?? '')}</td><td>${escapeHtml(t.l ?? '')}</td><td>${escapeHtml(t.gd ?? '')}</td><td><b>${escapeHtml(t.pts ?? '')}</b></td></tr>`).join('') + `</table></div>`;
+            evEthFindLogos(body, rows);
         }
         async function evLoadLeague(i, tab) {
             const body = document.getElementById('evLgBody'), lg = EV_LEAGUES[i];
@@ -8797,7 +8858,7 @@
 
         // ---- Check for updates: silently refreshes caches & service worker, then shows Updated ----
         // Keep APP_BUILD equal to the version number in CACHE_NAME inside sw.js
-        const APP_BUILD = 'v131';
+        const APP_BUILD = 'v132';
         function buildNum(v) { return parseInt(String(v || '').replace(/\D/g, ''), 10) || 0; }
         (function () { const el = document.getElementById('appVersionLabel'); if (el) el.textContent = APP_BUILD; })();
 

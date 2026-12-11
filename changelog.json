@@ -1,4 +1,7 @@
 {
+  "v132": [
+    "Every Ethiopian club now has an icon in the standings: its logo when one is found, otherwise its initials."
+  ],
   "v131": [
     "Ethiopian Premier League standings can now be updated by adding match results to data/football/eth-table.json. The app calculates the table."
   ],
